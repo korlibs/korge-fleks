@@ -109,7 +109,7 @@ class CollisionHandler(
      * @param yCollisionRectTop Top boundary $Y$-coordinate of the collision box.
      * @param yCollisionRectBottom Bottom boundary $Y$-coordinate of the collision box.
      * @param debugShapesComponent Optional component for visual debugging of probe points and checked grid cells.
-     * @return The collision slope height value at the probed position.
+     * @param callback The collision slope height value and damp value are returned at the probed position through the callback.
      */
     fun probeHorizontalSlopes(
         yMovement: Double,
@@ -117,8 +117,9 @@ class CollisionHandler(
         xCollisionRectRight: Double,
         yCollisionRectTop: Double,
         yCollisionRectBottom: Double,
-        debugShapesComponent: DebugCollisionShapes? = null
-    ): Double {
+        debugShapesComponent: DebugCollisionShapes? = null,
+        callback: (slopeValue: Double, dampingValue: Double) -> Unit
+    ) {
         val xPosProbe = (xCollisionRectLeft + xCollisionRectRight) / 2.0
         val yPosProbe = if (yMovement < 0.0) yCollisionRectTop else yCollisionRectBottom  // Moving up - Y Axis inverted
 
@@ -128,7 +129,7 @@ class CollisionHandler(
 
         debugShapesComponent?.let { debugSaveRatioPointY(it, xPosProbe, yPosProbe) }
 
-        return worldMapData.getCollisionSlope(cx, cy, xr)
+        worldMapData.getCollisionSlope(cx, cy, xr, callback)
     }
 
     /**
@@ -153,6 +154,8 @@ class CollisionHandler(
 
         debugShapesComponent?.let { debugSaveGridCell(it, cx, cy, worldMapData.tileSize)}
 
-        return worldMapData.getCollisionSlope(cx, cy, xr)
+        var slopeBeneath = NO_COLLISION_SLOPE
+        worldMapData.getCollisionSlope(cx, cy, xr) { slopeValue, _ -> slopeBeneath = slopeValue }
+        return slopeBeneath
     }
 }

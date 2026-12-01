@@ -46,6 +46,8 @@ open class CollisionMoveSystem : IteratingSystem(
     // Size of a tile grid cell in pixels (e.g. 16.0).
     private val gridSize = worldMapData.tileSize.toDouble()
     private val gridSizeHalf = gridSize * 0.5
+    private var ySlopeValue: Double = NO_COLLISION_SLOPE  // [0.0 ... <16.0]  --> 0.0 = no collision --> 0.01 ... 15.99 = inside a slope tile
+    private var yDamping: Double = 0.4
 
     // Internal states during this frame
     private var wasGroundedLastFrame = false
@@ -105,24 +107,22 @@ open class CollisionMoveSystem : IteratingSystem(
         // Calculate target damping factor depending on slope movement direction
         val isOnSlope = collisionComponent.slopeValue != NO_COLLISION_SLOPE
         val wasOnSlopeLastFrame = slopeValueLastFrame != NO_COLLISION_SLOPE
-        val currentSlopeValue = collisionComponent.slopeValue
         val targetDamping = if (isOnSlope && wasOnSlopeLastFrame) {
-            if (currentSlopeValue > slopeValueLastFrame) 0.5       // Running UP a slope -> decrease speed
-            else if (currentSlopeValue < slopeValueLastFrame) 1.5  // Running DOWN a slope -> increase speed
+            if (collisionComponent.slopeValue > slopeValueLastFrame) 1.0 - yDamping       // Running UP a slope -> decrease speed
+            else if (collisionComponent.slopeValue < slopeValueLastFrame) 1.0 + yDamping  // Running DOWN a slope -> increase speed
             else 1.0
         } else {
             1.0  // Flat ground or in air -> normal speed
         }
-
         // Smoothly adjust damping towards targetDamping
         val lerpRate = (10.0 * deltaTime).coerceAtMost(1.0)
-        motionComponent.damping += (targetDamping - motionComponent.damping) * lerpRate
-
-        if (motionComponent.damping.isAlmostEquals(1.0, 0.0001)) {
+        var newDamping = motionComponent.damping + (targetDamping - motionComponent.damping) * lerpRate
+        if (newDamping.isAlmostEquals(1.0, 0.0001)) {
             // Damping values with distance < 0.0001 are rounded to 1.0
-            motionComponent.damping = 1.0
+            newDamping = 1.0
         }
-        //if (motionComponent.damping != 1.0) println("Damping: ${motionComponent.damping}")
+        motionComponent.damping = newDamping
+        //if (ySlopeValue != NO_COLLISION_SLOPE) println("Damping: ${motionComponent.damping}")
 
         if (motionComponent.velocityX.isAlmostEquals(0.0005)) {
             // Velocity values smaller than 0.0005 are zeroed out
@@ -189,7 +189,6 @@ open class CollisionMoveSystem : IteratingSystem(
 
         var isCollidingHor: Boolean
         var isCollidingVer: Boolean
-        val ySlopeValue: Double  // [0.0 ... <16.0]  --> 0.0 = no collision --> 0.01 ... 15.99 = inside a slope tile
 
         // Define position of moved collision box edges
         val xPosMoveProbeLeft = xPosInitialLeft + xMovement
@@ -198,14 +197,17 @@ open class CollisionMoveSystem : IteratingSystem(
         val xPosMovedLeadingEdge = if (xMovement > 0.0) xPosMoveProbeRight else xPosMoveProbeLeft
 
         // First check if we are running into a slope tile --> move up the object by the slope value
-        ySlopeValue = collisionHandler.probeHorizontalSlopes(
+        collisionHandler.probeHorizontalSlopes(
             yMovement,
             xPosMoveProbeLeft,  // probe at the moved X position
             xPosMoveProbeRight,
             yPosInitialTop,     // probe at the not yet moved Y position
             yPosInitialBottom,
             debugShapesComponent
-        )
+        ) { slopeValue, dampingValue ->
+            ySlopeValue = slopeValue
+            yDamping = dampingValue
+        }
 
         collisionComponent.slopeValue = ySlopeValue
 
@@ -214,24 +216,23 @@ open class CollisionMoveSystem : IteratingSystem(
         // or at the end of a slope up we will hit a wall
         val wasOnSlopeLastFrame = slopeValueLastFrame != NO_COLLISION_SLOPE
         if (wasOnSlopeLastFrame && yMovement > 0.0 && ySlopeValue == NO_COLLISION_SLOPE) {  // Y-Axis inverted!
-
             // Sample the slope value at position of the last frame (initial position)
-            val yr = collisionHandler.probeHorizontalSlopes(
+            collisionHandler.probeHorizontalSlopes(
                 yMovement,
                 xPosInitialLeft,
                 xPosInitialRight,
                 yPosInitialTop,
                 yPosInitialBottom
-            )
+            ) { slopeValue, _ ->
+                // running up slop -> move collision rect up to cell bounds (current cell 0)
+                // running down slope -> move collision rect down to cell bounds (next cell +1)
+                val cyBottomEdge = (yPosInitialBottom / gridSize).toIntFloor() + if (slopeValue > gridSizeHalf) 0 else 1
 
-            // running up slop -> move collision rect up to cell bounds (current cell 0)
-            // running down slope -> move collision rect down to cell bounds (next cell +1)
-            val cyBottomEdge = (yPosInitialBottom / gridSize).toIntFloor() + if (yr > gridSizeHalf) 0 else 1
-
-            // Move collision rect to the top of the collider cell
-            val guardMove = 0.01
-            yPosInitialBottom = cyBottomEdge * gridSize - guardMove  // Y-Axis inverted!
-            yPosInitialTop = yPosInitialBottom - collisionComponent.rect.height
+                // Move collision rect to the top of the collider cell
+                val guardMove = 0.01
+                yPosInitialBottom = cyBottomEdge * gridSize - guardMove  // Y-Axis inverted!
+                yPosInitialTop = yPosInitialBottom - collisionComponent.rect.height
+            }
         }
 
         // Probe horizontally

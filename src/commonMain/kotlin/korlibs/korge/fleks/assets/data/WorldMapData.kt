@@ -50,6 +50,21 @@ class WorldMapData {
     internal var loadingBottomLeftChunk = false
     internal var loadingBottomRightChunk = false
 
+    // This makes the slope configurable from outside
+    private fun dampingFct(index: Int): Double =
+        when (index) {
+            4 -> 0.4
+            5 -> 0.4
+            else -> 0.0
+        }
+
+    private fun slopeFct(index: Int, xr: Double): Double =
+        when (index) {
+            4 -> 0.5 * xr        // 0.0 ... 8.0
+            5 -> 0.5 * xr + 8.0  // 8.0 ... 16.0
+            else -> 0.0  // e.g. empty or solid tile have no slope value
+        }
+
     // Internal tracing variables
     private var listOfEmptyTilesetErrorsLogged: MutableSet<Pair<String, Int>> = mutableSetOf()
 
@@ -61,7 +76,7 @@ class WorldMapData {
         chunkWidth: Int,
         chunkHeight: Int,
         tileSize: Int,
-        collisionTiles: List<List<Int>>,
+        collisionTiles: List<List<Int>>,  // List of max 256 collision tiles, each collision tile is represented as a list of integers with the following format: [x, y]
         collisionShapesBitmapSlice: BmpSlice
     ) {
         this.worldWidth = worldWidth
@@ -102,14 +117,14 @@ class WorldMapData {
      *
      * @return Returns true if position has a collision tile/cell attached otherwise false.
      */
-    fun getCollisionSlope(cx: Int, cy: Int, xr: Double): Double {
+    fun getCollisionSlope(cx: Int, cy: Int, xr: Double, callback: (slopeValue: Double, dampingValue: Double) -> Unit) {
         // Get the chunk coordinates in the chunk Grid-vania array
         val gridCx = cx / chunkWidth
         val gridCy = cy / chunkHeight
 
         // We can directly check the chunk mesh for the chunk which contains the cell position and
         // check if the tile at the cell position has a collision index (bits 20-27) that is not 0
-        return if (chunkGridVania.inside(gridCx, gridCy)) {
+        if (chunkGridVania.inside(gridCx, gridCy)) {
             // Get the local coordinates within the chunk
             val localCx = cx % chunkWidth
             val localCy = cy % chunkHeight
@@ -120,13 +135,10 @@ class WorldMapData {
                 val collisionIndex = (tile and 0xff00000) shr 20  // Get bits 20-27 for collision index
 
                 // Behave differently for specific collision tiles
-                when (collisionIndex) {
-                    4 -> 0.5 * xr        // 0.0 ... 8.0
-                    5 -> 0.5 * xr + 8.0  // 8.0 ... 16.0
-                    else -> NO_COLLISION_SLOPE  // e.g. empty or solid tile have no slope value
-                }
-            } ?: NO_COLLISION_SLOPE  // Tile is empty or no chunk mesh found for the chunk index
-        } else NO_COLLISION_SLOPE  // Outside levelGridVania bounds
+                callback(slopeFct(collisionIndex, xr), dampingFct(collisionIndex))
+
+            } ?: callback(NO_COLLISION_SLOPE, 0.0)  // Tile is empty or no chunk mesh found for the chunk index
+        } else callback(NO_COLLISION_SLOPE, 0.0)  // Outside levelGridVania bounds
     }
 
     /**
