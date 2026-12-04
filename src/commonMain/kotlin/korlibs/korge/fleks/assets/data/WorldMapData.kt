@@ -3,6 +3,7 @@ package korlibs.korge.fleks.assets.data
 import korlibs.datastructure.IntArray2
 import korlibs.image.bitmap.BmpSlice
 import korlibs.korge.fleks.logic.collision.NO_COLLISION_SLOPE
+import korlibs.math.toIntFloor
 
 
 /**
@@ -53,15 +54,33 @@ class WorldMapData {
     // This makes the slope configurable from outside
     private fun dampingFct(index: Int): Double =
         when (index) {
-            4 -> 0.4
-            5 -> 0.4
+            4 -> 0.4  // uphill 1-2
+            5 -> 0.4  // uphill 2-2
+            6 -> 0.4  // downhill 1-2
+            7 -> 0.4  // downhill 2-2
+            8 -> 0.2  // uphill 1-3
+            9 -> 0.2  // uphill 2-3
+            10 -> 0.2  // uphill 3-3
+            11 -> 0.2  // downhill 1-3
+            12 -> 0.2  // downhill 2-3
+            13 -> 0.2  // downhill 3-3
+
             else -> 0.0
         }
 
     private fun slopeFct(index: Int, xr: Double): Double =
         when (index) {
-            4 -> 0.5 * xr        // 0.0 ... 8.0
-            5 -> 0.5 * xr + 8.0  // 8.0 ... 16.0
+            4 -> 0.5 * xr                     // 0.0 ... 8.0   uphill 1-2
+            5 -> 0.5 * xr + 8.0               // 8.0 ... 16.0  uphill 2-2
+            6 -> -0.5 * xr + 16.0             // 16.0 ... 8.0  downhill 1-2
+            7 -> -0.5 * xr + 8.0              // 8.0 ... 0.0   downhill 2-2
+            8 -> 0.333333 * xr                // 0.0 ... 5.3   uphill 1-3
+            9 -> 0.333333 * xr + 5.333333     // 5.3 ... 10.6  uphill 2-3
+            10 -> 0.333333 * xr + 10.666666   // uphill 3-3
+            11 -> -0.333333 * xr + 16.0       // downhill 1-3
+            12 -> -0.333333 * xr + 10.666666  // downhill 2-3
+            13 -> -0.333333 * xr + 5.333333   // downhill 3-3
+
             else -> 0.0  // e.g. empty or solid tile have no slope value
         }
 
@@ -174,6 +193,50 @@ class WorldMapData {
                 }
             } ?: false  // Tile is empty or no chunk mesh found for the chunk index
         } else false // Outside levelGridVania bounds
+    }
+
+    /**
+     * Check if a point at world coordinates (x, y) collides with static level geometry.
+     *
+     * For solid tiles (collisionIndex == 1), any point inside the tile cell collides.
+     * For slope tiles (collisionIndex 4, 5, etc.), a point collides if its Y-coordinate
+     * is on or below the sloped ground surface inside the cell.
+     *
+     * @param x Horizontal position in world coordinates (in pixels)
+     * @param y Vertical position in world coordinates (in pixels)
+     * @return True if the point intersects solid geometry or a slope tile surface; false otherwise.
+     */
+    fun hasCollisionAtPoint(x: Double, y: Double): Boolean {
+        if (x < 0.0 || y < 0.0) return false
+        val tileSizeDouble = tileSize.toDouble()
+        val cx = (x / tileSizeDouble).toIntFloor()
+        val cy = (y / tileSizeDouble).toIntFloor()
+        val gridCx = cx / chunkWidth
+        val gridCy = cy / chunkHeight
+
+        if (!chunkGridVania.inside(gridCx, gridCy)) return false
+
+        val localCx = cx % chunkWidth
+        val localCy = cy % chunkHeight
+        val chunkId = chunkGridVania[gridCx, gridCy]
+        val tileIdx = localCx + localCy * chunkWidth
+        val tile = chunkLookUpTable[chunkId]?.levelMaps["default"]?.stackedTileMapData[tileIdx]?.firstOrNull() ?: return false
+        val collisionIndex = (tile and 0xff00000) shr 20
+
+        return when (collisionIndex) {
+            0 -> false // Empty tile
+            1 -> true  // Solid tile (full block)
+            else -> {
+                val xr = x % tileSizeDouble
+                val slopeValue = slopeFct(collisionIndex, xr)
+                if (slopeValue <= NO_COLLISION_SLOPE) {
+                    false
+                } else {
+                    val ySurface = (cy + 1) * tileSizeDouble - slopeValue
+                    y >= ySurface
+                }
+            }
+        }
     }
 
     /**
