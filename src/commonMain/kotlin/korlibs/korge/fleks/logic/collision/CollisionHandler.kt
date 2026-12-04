@@ -40,13 +40,13 @@ class CollisionHandler(
         yPosBottom: Double,
         xPosMovedLeadingEdge: Double,
         verticalSteps: Int,
-        slopeValue: Double,
+        isOnSlope: Boolean,
         debugShapesComponent: DebugCollisionShapes?
     ): Boolean {
         // Horizontal movement probe: sample y along the vertical leading edge (xPosMovedLeadingEdge)
         for (i in 0..verticalSteps) {
             // When we are on a slope do not sample the bottom probe position
-            if (slopeValue != NO_COLLISION_SLOPE && i == 0) continue
+            if (isOnSlope && i == 0) continue
 
             // Calculate the cell index and probe the cell for collision
             val yPosMovedProbe = max(yPosBottom - i * gridSize, yPosTop)
@@ -57,6 +57,68 @@ class CollisionHandler(
             debugShapesComponent?.let { debugSaveGridCell(it, cxProbe, cyProbe, worldMapData.tileSize) }
 
             if (worldMapData.hasCollision(cxProbe, cyProbe)) return true
+        }
+        return false
+    }
+
+    /**
+     * Probes the horizontally leading edge across [verticalSteps] sample points for non-grounded / airborne objects
+     * against all static geometry including slope tile surfaces.
+     *
+     * @param yPosTop Top boundary coordinate of the collision box.
+     * @param yPosBottom Bottom boundary coordinate of the collision box.
+     * @param xPosMovedLeadingEdge Target $X$-coordinate of the leading vertical edge after horizontal movement.
+     * @param verticalSteps Number of vertical sub-step sample points along the leading edge.
+     * @param debugShapesComponent Optional component for visual debugging of probe points and checked grid cells.
+     * @return `true` if any probed point intersects solid tiles or a sloped ground surface; `false` otherwise.
+     */
+    fun probeAirborneCollisionHorizontally(
+        yPosTop: Double,
+        yPosBottom: Double,
+        xPosMovedLeadingEdge: Double,
+        verticalSteps: Int,
+        debugShapesComponent: DebugCollisionShapes? = null
+    ): Boolean {
+        for (i in 0..verticalSteps) {
+            val yPosMovedProbe = min(yPosTop + i * gridSize, yPosBottom)
+            val cxProbe = (xPosMovedLeadingEdge / gridSize).toIntFloor()
+            val cyProbe = (yPosMovedProbe / gridSize).toIntFloor()
+
+            debugShapesComponent?.let { debugSaveRatioPointX(it, xPosMovedLeadingEdge, yPosMovedProbe) }
+            debugShapesComponent?.let { debugSaveGridCell(it, cxProbe, cyProbe, worldMapData.tileSize) }
+
+            if (worldMapData.hasCollisionAtPoint(xPosMovedLeadingEdge, yPosMovedProbe)) return true
+        }
+        return false
+    }
+
+    /**
+     * Probes the vertically leading edge across [horizontalSteps] sample points for non-grounded / airborne objects
+     * against all static geometry including slope tile surfaces.
+     *
+     * @param xPosMovedLeft Left boundary $X$-coordinate of the moved collision box.
+     * @param xPosMovedRight Right boundary $X$-coordinate of the moved collision box.
+     * @param yPosMovedLeadingEdge Target $Y$-coordinate of the leading horizontal edge after vertical movement.
+     * @param horizontalSteps Number of horizontal sub-step sample points along the leading edge.
+     * @param debugShapesComponent Optional component for visual debugging of probe points and checked grid cells.
+     * @return `true` if any probed point intersects solid tiles or a sloped ground surface; `false` otherwise.
+     */
+    fun probeAirborneCollisionVertically(
+        xPosMovedLeft: Double,
+        xPosMovedRight: Double,
+        yPosMovedLeadingEdge: Double,
+        horizontalSteps: Int,
+        debugShapesComponent: DebugCollisionShapes? = null
+    ): Boolean {
+        for (i in 0..horizontalSteps) {
+            val xPosMovedProbe = min(xPosMovedLeft + i * gridSize, xPosMovedRight)
+            val cxProbe = (xPosMovedProbe / gridSize).toIntFloor()
+            val cyProbe = (yPosMovedLeadingEdge / gridSize).toIntFloor()
+
+            debugShapesComponent?.let { debugSaveRatioPointY(it, xPosMovedProbe, yPosMovedLeadingEdge) }
+            debugShapesComponent?.let { debugSaveGridCell(it, cxProbe, cyProbe, worldMapData.tileSize) }
+
+            if (worldMapData.hasCollisionAtPoint(xPosMovedProbe, yPosMovedLeadingEdge)) return true
         }
         return false
     }
@@ -133,21 +195,18 @@ class CollisionHandler(
     }
 
     /**
-     * Probes for slope collision height beneath the collision box in the middle of the bottom collision box corners.
+     * Probes for slope collision height beneath the collision box. Must be in the middle of the bottom
+     * collision rect edge.
      *
-     * @param xCollisionRectLeft Left boundary $X$-coordinate of the bottom edge of the collision box.
-     * @param xCollisionRectRight Right boundary $X$-coordinate of the bottom edge of the collision box.
+     * @param xCollisionRectMiddle Target $X$-coordinate along the middle edge to probe.
      * @param yCollisionRectBottom Target $Y$-coordinate along the bottom edge to probe.
      * @return The slope height value at the probed position.
      */
     fun probeSlopeBeneath(
-        xCollisionRectLeft: Double,
-        xCollisionRectRight: Double,
+        xCollisionRectMiddle: Double,
         yCollisionRectBottom: Double,
         debugShapesComponent: DebugCollisionShapes? = null
     ): Double {
-        val xCollisionRectMiddle = (xCollisionRectLeft + xCollisionRectRight) / 2.0
-
         val cx: Int = (xCollisionRectMiddle / gridSize).toIntFloor()
         val cy: Int = (yCollisionRectBottom / gridSize).toIntFloor()
         val xr: Double = xCollisionRectMiddle % gridSize
