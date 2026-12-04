@@ -39,9 +39,7 @@ class SpriteSystem : IteratingSystem(
             entity[EntityRefComponent].entity[MotionComponent].damping // * 2.0
         } else 1.0
 
-//        if (animationSpeedFactor > 1.0) animationSpeedFactor *= 2.0
-
-        if (animationSpeedFactor != 1.0) println("animationSpeedFactor: $animationSpeedFactor")
+        //if (animationSpeedFactor != 1.0) println("animationSpeedFactor: $animationSpeedFactor")
 
         // Update sprite animation
         if (spriteComponent.running) {
