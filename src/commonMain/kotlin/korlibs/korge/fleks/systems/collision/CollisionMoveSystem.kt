@@ -60,19 +60,16 @@ open class CollisionMoveSystem : IteratingSystem(
         val collisionComponent = entity[CollisionComponent]
         val collisionRect = collisionComponent.rect
 
-        val debugShapesComponent: DebugCollisionShapes? = entity.getOrNull(DebugCollisionShapesComponent)
         // Free debug points before we create new ones
+        val debugShapesComponent: DebugCollisionShapes? = entity.getOrNull(DebugCollisionShapesComponent)
         debugShapesComponent?.cleanup()
 
-        val gravityComponent = entity.getOrNull(GravityComponent)
         // Apply gravity to the entity if it has a GravityComponent
+        val gravityComponent = entity.getOrNull(GravityComponent)
         if (gravityComponent != null) {
             motionComponent.velocityY += gravityComponent.calculateDeltaGravity() * deltaTime
         }
 
-        ////////////////////////////////////////////////////////////////////////////////////////////
-        // Step 1: Integrated Frame Displacement Calculation
-        //
         // Total frame displacement is calculated from velocity and frame time (deltaTime)
         val xVelocity = motionComponent.velocityX * motionComponent.damping
         val overallMovementX = xVelocity * deltaTime
@@ -83,23 +80,21 @@ open class CollisionMoveSystem : IteratingSystem(
         // check "more often" within a cell otherwise it is enough to check once per grid cell
         val stepSize = min(min(collisionRect.width, collisionRect.height), gridSize)
 
-        ////////////////////////////////////////////////////////////////////////////////////////////
-        // Step 2: Movement Sub-Stepping (getCollisionSteps & processCollisionSteps)
-        //
         // Check if movement in X or Y direction is greater than the grid size and set the number of
         // steps accordingly. If we have at least a small movement there will be at least one step executed.
         val steps: Int = getCollisionSteps(overallMovementX, overallMovementY, stepSize)
 
         if (steps > 0) {
             // Reset collision flags if the entity is moving
+            wasGroundedLastFrame = collisionComponent.isGrounded
+            slopeValueLastFrame = collisionComponent.slopeValue
             collisionComponent.right = false
             collisionComponent.left = false
-            wasGroundedLastFrame = collisionComponent.isGrounded
             collisionComponent.isGrounded = false
             collisionComponent.isCollidingAbove = false
-            slopeValueLastFrame = collisionComponent.slopeValue
         }
 
+        // Run the collision check for each sub-step
         processCollisionSteps(steps, overallMovementX, overallMovementY) { movementX, movementY ->
             checkCollision(movementX, movementY, positionComponent, motionComponent, collisionComponent, debugShapesComponent)
         }
@@ -122,21 +117,17 @@ open class CollisionMoveSystem : IteratingSystem(
             newDamping = 1.0
         }
         motionComponent.damping = newDamping
-        //if (ySlopeValue != NO_COLLISION_SLOPE) println("Damping: ${motionComponent.damping}")
 
+        // Velocity values smaller than 0.0005 are zeroed out
         if (motionComponent.velocityX.isAlmostEquals(0.0005)) {
-            // Velocity values smaller than 0.0005 are zeroed out
             motionComponent.velocityX = 0.0
         }
 
+        // Velocity values smaller than 0.0005 are zeroed out
         if (motionComponent.velocityY.isAlmostEquals(0.0005)) {
-            // Velocity values smaller than 0.0005 are zeroed out
             motionComponent.velocityY = 0.0
         }
 
-        ////////////////////////////////////////////////////////////////////////////////////////////
-        // Step 7: Playfield Clamping
-        //
         // Keep entity positions strictly within level boundaries (with 16px guard margin).
         checkPlayfieldBoundaries(positionComponent)
     }
@@ -241,7 +232,7 @@ open class CollisionMoveSystem : IteratingSystem(
             yPosInitialBottom,
             xPosMovedLeadingEdge,
             verticalSteps,
-            ySlopeValue,
+            ySlopeValue != NO_COLLISION_SLOPE,
             debugShapesComponent
         )
 
@@ -284,8 +275,7 @@ open class CollisionMoveSystem : IteratingSystem(
         )
 
         val slopeBeneath = collisionHandler.probeSlopeBeneath(
-            xPosMovedLeft,
-            xPosMovedRight,
+            (xPosMovedLeft + xPosMovedRight) / 2.0,
             yPosMovedProbe,
             debugShapesComponent
         )

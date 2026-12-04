@@ -127,73 +127,55 @@ class WorldMapData {
         else -1  // Outside levelGridVania bounds
 
     /**
-     * Get slope value for collision tile at cell position.
-     * Position cannot get negative.
+     * Get the collision index (bits 20-27) for the tile cell at grid coordinates (cx, cy).
      *
-     * @param cx Horizontal position in positive x direction (in pixel)
-     * @param cy Vertical positon in positive y direction (in pixel)
-     * @param xr:
-     *
-     * @return Returns true if position has a collision tile/cell attached otherwise false.
+     * @param cx Cell column index in tile coordinates.
+     * @param cy Cell row index in tile coordinates.
+     * @return Collision index integer (0 for empty tile or outside bounds, 1 for solid tile, etc.).
      */
-    fun getCollisionSlope(cx: Int, cy: Int, xr: Double, callback: (slopeValue: Double, dampingValue: Double) -> Unit) {
-        // Get the chunk coordinates in the chunk Grid-vania array
+    fun getCollisionIndex(cx: Int, cy: Int): Int {
+        if (cx < 0 || cy < 0) return 0
         val gridCx = cx / chunkWidth
         val gridCy = cy / chunkHeight
 
-        // We can directly check the chunk mesh for the chunk which contains the cell position and
-        // check if the tile at the cell position has a collision index (bits 20-27) that is not 0
-        if (chunkGridVania.inside(gridCx, gridCy)) {
-            // Get the local coordinates within the chunk
-            val localCx = cx % chunkWidth
-            val localCy = cy % chunkHeight
-            // Check if the tile is not empty and if it has a collision index (bits 20-27) that is not 0
-            val chunkId = chunkGridVania[gridCx, gridCy]
-            val tileIdx = localCx + localCy * chunkWidth
-            chunkLookUpTable[chunkId]?.levelMaps["default"]?.stackedTileMapData[tileIdx]?.firstOrNull()?.let { tile ->
-                val collisionIndex = (tile and 0xff00000) shr 20  // Get bits 20-27 for collision index
+        if (!chunkGridVania.inside(gridCx, gridCy)) return 0
 
-                // Behave differently for specific collision tiles
-                callback(slopeFct(collisionIndex, xr), dampingFct(collisionIndex))
+        val localCx = cx % chunkWidth
+        val localCy = cy % chunkHeight
+        val chunkId = chunkGridVania[gridCx, gridCy]
+        val tileIdx = localCx + localCy * chunkWidth
+        val tile = chunkLookUpTable[chunkId]?.levelMaps["default"]?.stackedTileMapData[tileIdx]?.firstOrNull() ?: return 0
+        return (tile and 0xff00000) shr 20
+    }
 
-            } ?: callback(NO_COLLISION_SLOPE, 0.0)  // Tile is empty or no chunk mesh found for the chunk index
-        } else callback(NO_COLLISION_SLOPE, 0.0)  // Outside levelGridVania bounds
+    /**
+     * Get slope value for collision tile at cell position.
+     * Position cannot get negative.
+     *
+     * @param cx Horizontal position in positive x direction (in cell coordinates)
+     * @param cy Vertical position in positive y direction (in cell coordinates)
+     * @param xr Sub-pixel offset inside the cell (0.0 to tileSize)
+     * @param callback The collision slope height value and damp value are returned at the probed position through the callback.
+     */
+    fun getCollisionSlope(cx: Int, cy: Int, xr: Double, callback: (slopeValue: Double, dampingValue: Double) -> Unit) {
+        val collisionIndex = getCollisionIndex(cx, cy)
+        if (collisionIndex != 0) {
+            callback(slopeFct(collisionIndex, xr), dampingFct(collisionIndex))
+        } else {
+            callback(NO_COLLISION_SLOPE, 0.0)
+        }
     }
 
     /**
      * Check collision at cell position.
      * Position cannot get negative.
      *
-     * @param cx Horizontal position in positive x direction (in pixel)
-     * @param cy Vertical positon in positive y direction (in pixel)
+     * @param cx Horizontal position in cell coordinates
+     * @param cy Vertical position in cell coordinates
      *
-     * @return Returns true if position has a collision tile/cell attached otherwise false.
+     * @return Returns true if position has a solid collision tile attached otherwise false.
      */
-    fun hasCollision(cx: Int, cy: Int): Boolean {
-        // Get the chunk coordinates in the chunk Grid-vania array
-        val gridCx = cx / chunkWidth
-        val gridCy = cy / chunkHeight
-
-        // We can directly check the chunk mesh for the chunk which contains the cell position and
-        // check if the tile at the cell position has a collision index (bits 20-27) that is not 0
-        return if (chunkGridVania.inside(gridCx, gridCy)) {
-            // Get the local coordinates within the chunk
-            val localCx = cx % chunkWidth
-            val localCy = cy % chunkHeight
-            // Check if the tile is not empty and if it has a collision index (bits 20-27) that is not 0
-            val chunkId = chunkGridVania[gridCx, gridCy]
-            val tileIdx = localCx + localCy * chunkWidth
-            chunkLookUpTable[chunkId]?.levelMaps["default"]?.stackedTileMapData[tileIdx]?.firstOrNull()?.let { tile ->
-                val collisionIndex = (tile and 0xff00000) shr 20  // Get bits 20-27 for collision index
-
-                // Check only for solid tile
-                when (collisionIndex) {
-                    1 -> true
-                    else -> false
-                }
-            } ?: false  // Tile is empty or no chunk mesh found for the chunk index
-        } else false // Outside levelGridVania bounds
-    }
+    fun hasCollision(cx: Int, cy: Int): Boolean = getCollisionIndex(cx, cy) == 1
 
     /**
      * Check if a point at world coordinates (x, y) collides with static level geometry.
@@ -211,18 +193,8 @@ class WorldMapData {
         val tileSizeDouble = tileSize.toDouble()
         val cx = (x / tileSizeDouble).toIntFloor()
         val cy = (y / tileSizeDouble).toIntFloor()
-        val gridCx = cx / chunkWidth
-        val gridCy = cy / chunkHeight
 
-        if (!chunkGridVania.inside(gridCx, gridCy)) return false
-
-        val localCx = cx % chunkWidth
-        val localCy = cy % chunkHeight
-        val chunkId = chunkGridVania[gridCx, gridCy]
-        val tileIdx = localCx + localCy * chunkWidth
-        val tile = chunkLookUpTable[chunkId]?.levelMaps["default"]?.stackedTileMapData[tileIdx]?.firstOrNull() ?: return false
-        val collisionIndex = (tile and 0xff00000) shr 20
-
+        val collisionIndex = getCollisionIndex(cx, cy)
         return when (collisionIndex) {
             0 -> false // Empty tile
             1 -> true  // Solid tile (full block)
