@@ -87,6 +87,25 @@ class SequenceNode(vararg children: BTNode) : BTNode {
  */
 
 /**
+ * Decorator Nodes: A repeater node (symbol: [*]) that repeats its child a certain number of times or until a certain
+ * condition is met.
+ */
+class RepeaterNode(private val times: () -> Int, private var child: BTNode) : BTNode {
+    override fun tick(): BTStatus {
+        val times = times.invoke()
+        repeat(times) {
+            when (child.tick()) {
+                BTStatus.Success -> {}
+                BTStatus.Failure -> return BTStatus.Failure
+                BTStatus.Running -> return BTStatus.Running
+            }
+        }
+        return BTStatus.Success
+    }
+}
+
+
+/**
  * First Leaf Nodes: An action node that perform an action and return always success, and
  * Condition nodes that evaluate a condition and return success if true, failure if false, and possibly running if
  * the condition is still being evaluated (e.g., waiting for a timer or an event). These nodes will directly

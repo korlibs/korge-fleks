@@ -39,7 +39,7 @@ open class CollisionMoveSystem : IteratingSystem(
 ) {
     private val worldMapData = world.inject<AssetStore>("AssetStore").worldMapData
     protected val collisionHandler = CollisionHandler(worldMapData)
-    protected val collisionResolver = CollisionResolver()
+    protected val collisionResolver = CollisionResolver(worldMapData)
 
     protected fun Double.isNotAlmostZero(): Boolean = this.absoluteValue > 0.01
 
@@ -192,7 +192,7 @@ open class CollisionMoveSystem : IteratingSystem(
             yMovement,
             xPosMoveProbeLeft,  // probe at the moved X position
             xPosMoveProbeRight,
-            yPosInitialTop,     // probe at the not yet moved Y position
+            yPosInitialTop,     // probe at the NOT moved Y position
             yPosInitialBottom,
             debugShapesComponent
         ) { slopeValue, dampingValue ->
@@ -202,11 +202,15 @@ open class CollisionMoveSystem : IteratingSystem(
 
         collisionComponent.slopeValue = ySlopeValue
 
-        // Check if we were on a slope last frame, are not moving up and the current cell is no slope
+        // Indicator for the object being attached to a slope
+        val isOnSlope = ySlopeValue != NO_COLLISION_SLOPE
+
+        // Check if we were on a slope last frame, are not jumping !(yMovement < 0.0) and the current cell is no slope (not attached to slope)
         // then we need to ground the object otherwise at the end of a slope down we will fall
         // or at the end of a slope up we will hit a wall
         val wasOnSlopeLastFrame = slopeValueLastFrame != NO_COLLISION_SLOPE
-        if (wasOnSlopeLastFrame && yMovement > 0.0 && ySlopeValue == NO_COLLISION_SLOPE) {  // Y-Axis inverted!
+        val isJumping = yMovement < 0.0  // Y-Axis inverted!
+        if (wasOnSlopeLastFrame && !isJumping && !isOnSlope) {
             // Sample the slope value at position of the last frame (initial position)
             collisionHandler.probeHorizontalSlopes(
                 yMovement,
@@ -215,31 +219,75 @@ open class CollisionMoveSystem : IteratingSystem(
                 yPosInitialTop,
                 yPosInitialBottom
             ) { slopeValue, _ ->
-                // running up slop -> move collision rect up to cell bounds (current cell 0)
-                // running down slope -> move collision rect down to cell bounds (next cell +1)
+                // running up slop -> move collision rect up to cell bounds (current cell: 0)
+                // running down slope -> move collision rect down to cell bounds (next cell: 1)
                 val cyBottomEdge = (yPosInitialBottom / gridSize).toIntFloor() + if (slopeValue > gridSizeHalf) 0 else 1
 
                 // Move collision rect to the top of the collider cell
                 val guardMove = 0.01
                 yPosInitialBottom = cyBottomEdge * gridSize - guardMove  // Y-Axis inverted!
                 yPosInitialTop = yPosInitialBottom - collisionComponent.rect.height
+
+                // TODO we need to probe here in top direction
             }
         }
 
-        // Probe horizontally
+        // When we are on a slope then we need to probe first vertically to check if we collide with the ceiling
+        if (isOnSlope) {
+//            val yPosMovedBottomBySlope = (((yPosInitialBottom / gridSize).toIntFloor() + 1) * gridSize) - ySlopeValue  // Y-Axis inverted!
+            val yPosMovedBottomBySlope = yPosInitialBottom.toCellFloor(gridSize) - ySlopeValue  // Y-Axis inverted!
+            val yPosMovedTopBySlope = yPosMovedBottomBySlope - collisionComponent.rect.height
+            // Probe vertically first to check if we collide with the ceiling
+            isCollidingVer = collisionHandler.probeCollisionVertically(
+                xPosInitialLeft,
+                xPosInitialRight,
+                yPosMovedTopBySlope,
+                horizontalSteps,
+                debugShapesComponent
+            )
+            if (isCollidingVer) {
+                // First resolve the collision vertically and place the object just below the ceiling
+                collisionResolver.resolveCollisionVertically(
+                    yMovement >= 0.0,
+                    yPosMovedTopBySlope,
+                    positionComponent,
+                    motionComponent,
+                    collisionComponent,
+                    gridSize
+                )
+                val xPosMovedLeadingEdge = if (yMovement > 0.0) xPosMoveProbeRight else xPosMoveProbeLeft
+                // Then move the object horizontally until it is placed on the slope
+                collisionResolver.intersectSlopeHorizontally(
+                    xMovement,
+                    xPosMovedLeadingEdge,
+                    positionComponent,
+                    motionComponent,
+                    collisionComponent,
+                    gridSize
+                )
+                return true
+
+            }
+        }
+
+        // Probe horizontally (works for objects on slope and objects not on slope) - slope value is not taken into account here
         isCollidingHor = collisionHandler.probeCollisionHorizontally(
-            yPosInitialTop,
+            yPosInitialTop,       // no slope value applied!
             yPosInitialBottom,
             xPosMovedLeadingEdge,
             verticalSteps,
-            ySlopeValue != NO_COLLISION_SLOPE,
+            isOnSlope,
             debugShapesComponent
         )
 
-        // Set horizontal position depending on collision - here we detect slopes when running up
+        // Define position of moved collision box edges
+        val yPosMovedTop = yPosInitialTop + yMovement
+        val yPosMovedBottom = yPosMovedTop + collisionRectHeightGuarded
+
+        // Set horizontal position depending on collision - slope value is not taken into account here
         if (isCollidingHor) {  // resolve only at solid collision
             collisionResolver.resolveCollisionHorizontally(
-                xMovement,
+                xMovement >= 0.0,
                 xPosMovedLeadingEdge,
                 positionComponent,
                 motionComponent,
@@ -251,14 +299,11 @@ open class CollisionMoveSystem : IteratingSystem(
         }
 
         // Define position of moved collision box edges
-        val yPosMovedTop = yPosInitialTop + yMovement
-        val yPosMovedBottom = yPosMovedTop + collisionRectHeightGuarded
+        val xPosMovedLeft = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
+        val xPosMovedRight = xPosMovedLeft + collisionComponent.rect.width
 
         // Leading collision box edge coordinates for probing
         val yPosMovedLeadingEdge = if (yMovement > 0.0) yPosMovedBottom else yPosMovedTop
-
-        val xPosMovedLeft = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
-        val xPosMovedRight = xPosMovedLeft + collisionComponent.rect.width
 
         // Subtract the slope value from the probe position - we check collision against solid tiles
         // If there is no slope (== 0.0) it has no influence, but if we are already on a slope, we
@@ -274,6 +319,7 @@ open class CollisionMoveSystem : IteratingSystem(
             debugShapesComponent
         )
 
+        // If we are not jumping on a slope we will get a slope value here
         val slopeBeneath = collisionHandler.probeSlopeBeneath(
             (xPosMovedLeft + xPosMovedRight) / 2.0,
             yPosMovedProbe,
@@ -283,7 +329,7 @@ open class CollisionMoveSystem : IteratingSystem(
         // Vertically first check if we are on a slope
         if (slopeBeneath != NO_COLLISION_SLOPE) {
             collisionResolver.resolveCollisionVertically(
-                yMovement,
+                yMovement >= 0.0,
                 yPosMovedProbe + 16.0,
                 positionComponent,
                 motionComponent,
@@ -293,7 +339,7 @@ open class CollisionMoveSystem : IteratingSystem(
             )
         } else if (isCollidingVer) {
             collisionResolver.resolveCollisionVertically(
-                yMovement,
+                yMovement >= 0.0,
                 yPosMovedProbe,
                 positionComponent,
                 motionComponent,
@@ -430,4 +476,7 @@ open class CollisionMoveSystem : IteratingSystem(
         }
         return
     }
+
+    // Helper functions
+    private fun Double.toCellFloor(gridSize: Double) = (((this / gridSize).toIntFloor() + 1) * gridSize)
 }
