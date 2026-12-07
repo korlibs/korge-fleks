@@ -13,18 +13,26 @@ import kotlinx.serialization.Serializable
  *
  * Author's hint: When adding new properties to the component, make sure to reset them in the
  *                [cleanup] function and initialize them in the [init] function.
+
+ * @param name The name of the collision system which is used for collision detection and resolution
+ *             for the entity. This name is used to look up the corresponding object in the [BehaviorStorage].
+ * @param index The index controls if the collision check for the entity is done early (smaller
+ *              numbers) or late (higher numbers).
  */
 @Serializable @SerialName("Collision")
 class Collision private constructor(
-    var name: String = "",  // Not used yet
+    var name: String = "",
+    var index: Int = 0,
 
     // Identifiers for collision directions
     var right: Boolean = false,
     var left: Boolean = false,
     var isCollidingAbove: Boolean = false,
     var isGrounded: Boolean = false,
+
     var slopeValue: Double = NO_COLLISION_SLOPE,
     var jumpEnergy: Double = 0.0,  // Used to store the maximum jump velocity of the player which is then decreased over time
+
     // Collision rectangle which contains size and anchor point to the pivot point of the entity
     // This is threat as a static immutable object
     @Serializable(with = CollisionRectAsString::class) var rect: CollisionRect = CollisionRect.EMPTY
@@ -45,52 +53,37 @@ class Collision private constructor(
     // This is used for component instances when they are part (val property) of another component
     fun init(from: Collision) {
         name = from.name
+        index = from.index
+
         right = from.right
         left = from.left
         isCollidingAbove = from.isCollidingAbove
         isGrounded = from.isGrounded
+
         slopeValue = from.slopeValue
         jumpEnergy = from.jumpEnergy
+
         // Collision rectangle data
         rect = from.rect
-//        becameGroundedThisFrame = from.becameGroundedThisFrame
-//        wasGroundedLastFrame = from.wasGroundedLastFrame
-//        wasInFrontOfWall = from.wasInFrontOfWall
-//        canJump = from.canJump
-//        slopeAngle = from.slopeAngle
-//        isFalling = from.isFalling
-//        collisionWithStaticObject = from.collisionWithStaticObject
-//        justHit = from.justHit
-//        isHit = from.isHit
-//        squatDown = from.squatDown
-//        hitPosition.init(from = from.hitPosition)
     }
 
     // Cleanup the component data instance manually
     // This is used for component instances when they are part (val property) of another component
     fun cleanup() {
         name = ""
+        index = 0
+
         // TODO: Cleanup properties which does not need a reset because they will be overwritten anyway at the beginning of the frame cycle
         right = false
         left = false
         isCollidingAbove = false
         isGrounded = false
+
         slopeValue = NO_COLLISION_SLOPE
         jumpEnergy = 0.0
+
         // Collision rectangle data
         rect = CollisionRect.EMPTY
-//        becameGroundedThisFrame = false
-//        wasGroundedLastFrame = false
-//        wasInFrontOfWall = false
-//        canJump = true
-//        slopeAngle = 0f
-//        isFalling = false
-//        collisionWithStaticObject = false
-//        justHit = false
-//        isHit = false
-//        squatDown = false
-//        // Deep init of hit position - reuse object
-//        hitPosition.cleanup()
     }
 
     override fun type() = CollisionComponent

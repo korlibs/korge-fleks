@@ -28,9 +28,7 @@ class Motion private constructor(
     var surfaceReactionY: Int = GROUND_WALKING,
 
     // Damping handles energy dissipation over time or through space (e.g. when going through water basin)
-    var damping: Double = 1.0,  // [0..1]  1 - no damping, 0 - full damping  // TODO Not used yet
-
-    var lastHorizontalVelocity: Double = 0.0,
+    var damping: Double = 1.0  // [0..1]  1 - no damping, 0 - full damping
 ) : PoolableComponent<Motion>() {
     // Init an existing component data instance with data from another component
     // This is used for component instances when they are part (val property) of another component
@@ -42,7 +40,6 @@ class Motion private constructor(
         surfaceReactionX = from.surfaceReactionX
         surfaceReactionY = from.surfaceReactionY
         damping = from.damping
-        lastHorizontalVelocity = from.lastHorizontalVelocity
     }
 
     // Cleanup the component data instance manually
@@ -55,7 +52,6 @@ class Motion private constructor(
         surfaceReactionX = GROUND_WALKING
         surfaceReactionY = GROUND_WALKING
         damping = 1.0
-        lastHorizontalVelocity = 0.0
     }
 
     override fun type() = MotionComponent

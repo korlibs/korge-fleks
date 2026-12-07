@@ -16,7 +16,7 @@ import korlibs.math.geom.*
  * Call [moveDebugEntity] with the desired world position to move the debug entity to that
  */
 class DebugSystem: IteratingSystem(
-    family { all(CameraFollowTag).all(PositionComponent) },
+    family { all(CameraFollowTag, PositionComponent) },
     interval = Fixed(1 / 60f)
 ) {
     private val systemRuntimeConfigs = world.inject<SystemRuntimeConfigs>("SystemRuntimeConfigs")

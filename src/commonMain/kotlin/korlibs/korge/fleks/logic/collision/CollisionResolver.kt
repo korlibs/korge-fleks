@@ -1,5 +1,6 @@
 package korlibs.korge.fleks.logic.collision
 
+import korlibs.korge.fleks.assets.data.WorldMapData
 import korlibs.korge.fleks.components.Collision
 import korlibs.korge.fleks.components.Motion
 import korlibs.korge.fleks.components.Motion.Companion.BOUNCE
@@ -8,7 +9,9 @@ import korlibs.korge.fleks.components.Motion.Companion.GROUND_WALKING
 import korlibs.korge.fleks.components.Position
 import korlibs.math.toIntFloor
 
-class CollisionResolver {
+class CollisionResolver(
+    private val worldMapData: WorldMapData
+) {
     // Check for divider of movement in X and Y direction
     private val guardMove = 0.01
 
@@ -21,7 +24,7 @@ class CollisionResolver {
      * - [EXPLOSION_SLIDING]: Dampens `velocityX *= 0.07` and `velocityY *= 0.1` to slide along/into walls.
      * - [BOUNCE]: Inverts velocity `velocityX *= -1.0`.
      *
-     * @param xMovement Horizontal movement delta for the sub-step in pixels.
+     * @param isMovingRight `true` if moving right; `false` if moving left.
      * @param xPosMovedLeadingEdge Target $X$-coordinate of the leading vertical edge after horizontal movement.
      * @param positionComponent The position component containing entity world coordinates.
      * @param motionComponent The motion component containing velocities and surface reaction modes.
@@ -29,7 +32,7 @@ class CollisionResolver {
      * @param gridSize Size of a tile grid cell in pixels.
      */
     fun resolveCollisionHorizontally(
-        xMovement: Double,
+        isMovingRight: Boolean,
         xPosMovedLeadingEdge: Double,
         positionComponent: Position,
         motionComponent: Motion,
@@ -55,7 +58,6 @@ class CollisionResolver {
 
         // Resolve the collision - move the entity out of the collider cell horizontally and
         // move the entity vertically only by ratio of the horizontal movement
-        val isMovingRight = xMovement > 0.0
         if (isMovingRight) {
             // Movement in right direction
             val collisionRectOffsetX = collisionComponent.rect.width + collisionComponent.rect.x
@@ -74,6 +76,32 @@ class CollisionResolver {
     }
 
     /**
+     * Resolves a horizontal collision by adjusting horizontal position so that the object is placed on the slope.
+     *
+     *
+     */
+    // TODO
+    fun intersectSlopeHorizontally(
+        xMovement: Double,
+        xPosMovedLeadingEdge: Double,
+        positionComponent: Position,
+        motionComponent: Motion,
+        collisionComponent: Collision,
+        gridSize: Double
+    ) {
+        val yPos = positionComponent.y + positionComponent.offsetY //+ co
+        // Intersect with the slope function and resolve the horizontal movement
+        val cx: Int = (xPosMovedLeadingEdge / gridSize).toIntFloor()
+        val cy: Int = (yPos / gridSize).toIntFloor()
+
+//        debugShapesComponent?.let { debugSaveGridCell(it, cx, cy, worldMapData.tileSize)}
+
+//        var slopeBeneath = NO_COLLISION_SLOPE
+//        worldMapData.getCollisionSlope(cx, cy, xr) { slopeValue, _ -> slopeBeneath = slopeValue }
+//        return slopeBeneath
+    }
+
+    /**
      * Resolves a vertical collision by adjusting vertical velocity based on [Motion.surfaceReactionY],
      * snapping the entity's $Y$-position outside the colliding tile cell, and updating collision flags (`isGrounded` or `isCollidingAbove`).
      *
@@ -82,7 +110,7 @@ class CollisionResolver {
      * - [EXPLOSION_SLIDING]: Dampens `velocityX *= 0.1` and `velocityY *= 0.07`.
      * - [BOUNCE]: Inverts velocity `velocityY *= -1.0`.
      *
-     * @param yMovement Vertical movement delta for the sub-step in pixels.
+     * @param isMovingDown `true` if moving down; `false` if moving up.
      * @param yPosMovedLeadingEdge Target $Y$-coordinate of the leading horizontal edge after vertical movement.
      * @param positionComponent The position component containing entity world coordinates.
      * @param motionComponent The motion component containing velocities and surface reaction modes.
@@ -90,7 +118,7 @@ class CollisionResolver {
      * @param gridSize Size of a tile grid cell in pixels.
      */
     fun resolveCollisionVertically(
-        yMovement: Double,
+        isMovingDown: Boolean,
         yPosMovedLeadingEdge: Double,
         positionComponent: Position,
         motionComponent: Motion,
@@ -118,7 +146,6 @@ class CollisionResolver {
 
         // Resolve the collision - move the entity out of the collider cell vertically and
         // move the entity horizontally only by ratio of the vertical movement
-        val isMovingDown = yMovement > 0.0
         if (isMovingDown) {  // Movement in bottom direction - Y Axis inverted !!!
             val collisionRectOffsetY = collisionComponent.rect.height + collisionComponent.rect.y
             val cyCell: Int = cyMovedLeadingEdge

@@ -344,7 +344,7 @@ object CollisionRectAsString : KSerializer<CollisionRect> {
 
     override fun deserialize(decoder: Decoder): CollisionRect {
         val parts = decoder.decodeString().split(",")
-        if (parts.size != 4) throw SerializationException("CollisionRectAsString: Invalid format for CollisionRect string! Expected format: 'x,x,width,height'")
+        if (parts.size != 4) throw SerializationException("CollisionRectAsString: Invalid format for CollisionRect string! Expected format: 'x,y,width,height'")
         return CollisionRect(
             x = parts[0].toIntOrNull()
                 ?: throw SerializationException("CollisionRectAsString: Invalid x value '${parts[0]}'!"),
