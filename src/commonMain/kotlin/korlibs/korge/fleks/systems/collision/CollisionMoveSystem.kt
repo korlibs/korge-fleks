@@ -132,6 +132,130 @@ open class CollisionMoveSystem : IteratingSystem(
         checkPlayfieldBoundaries(positionComponent)
     }
 
+    protected fun checkCollision2(
+        xMovement: Double,
+        yMovement: Double,
+        positionComponent: Position,
+        motionComponent: Motion,
+        collisionComponent: Collision,
+        debugShapesComponent: DebugCollisionShapes?
+    ): Boolean {
+        var isCollidingHor: Boolean
+        var isCollidingVer: Boolean
+
+        if (yMovement < 0.0) {
+            // is moving up
+            val xPositionSaved = positionComponent.x
+
+            // Define initial (not moved) position of the entity collision box edges
+            val xPosInitialLeft = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
+            val xPosInitialRight = xPosInitialLeft + collisionComponent.rect.width
+            val yPosInitialTop = positionComponent.y + positionComponent.offsetY + collisionComponent.rect.y
+            val yPosInitialBottom = yPosInitialTop + collisionComponent.rect.height
+
+            val horizontalSteps = (collisionComponent.rect.width / gridSize).toIntCeil()
+            val verticalSteps = (collisionComponent.rect.height / gridSize).toIntCeil()
+
+            // Define position of moved collision box edges
+            val xPosMoveProbeLeft = xPosInitialLeft + xMovement
+            val xPosMoveProbeRight = xPosMoveProbeLeft + collisionComponent.rect.width
+            // Leading collision box edge coordinates for probing
+            val xPosMovedLeadingEdge = if (xMovement > 0.0) xPosMoveProbeRight else xPosMoveProbeLeft
+
+            // Probe horizontally
+            isCollidingHor = collisionHandler.probeCollisionHorizontally(
+                yPosInitialTop,
+                yPosInitialBottom,
+                xPosMovedLeadingEdge,
+                verticalSteps,
+                false,  // When moving up we cannot be on a slope
+                debugShapesComponent
+            )
+
+            // Set horizontal position depending on collision
+            if (isCollidingHor) {
+                collisionResolver.resolveCollisionHorizontally(
+                    xMovement >= 0.0,
+                    xPosMovedLeadingEdge,
+                    positionComponent,
+                    motionComponent,
+                    collisionComponent,
+                    gridSize
+                )
+            } else {  // Not colliding with solid tile horizontally
+                positionComponent.x += xMovement
+            }
+
+            // Define position of moved collision box edges
+            val yPosMovedTop = yPosInitialTop + yMovement
+            val xPosMovedLeft =
+                positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
+            val xPosMovedRight = xPosMovedLeft + collisionComponent.rect.width
+
+            // Now probe vertically
+            isCollidingVer = collisionHandler.probeCollisionVertically(
+                xPosMovedLeft,
+                xPosMovedRight,
+                yPosMovedTop,
+                horizontalSteps,
+                debugShapesComponent
+            )
+
+            if (isCollidingVer) {
+                collisionResolver.resolveCollisionVertically(
+                    false,
+                    yPosMovedTop,
+                    positionComponent,
+                    motionComponent,
+                    collisionComponent,
+                    gridSize,
+                    ySlopeValue
+                )
+
+                // Apply friction to the horizontal movement - possibly correct the horizontal movement with only a fraction of the total movement based on frictionX
+                if (motionComponent.surfaceReactionX != GROUND_WALKING) {
+                    val yPosInitialLeadingEdge =
+                        if (yMovement > 0.0) yPosInitialBottom else yPosInitialTop
+                    val yRatio = calculateRatio(
+                        yMovement,
+                        yPosInitialLeadingEdge,
+                        yPosMovedTop,
+                        gridSize
+                    )
+                    val xDeltaMove = xMovement * yRatio
+                    positionComponent.x = xPositionSaved + xDeltaMove
+                }
+
+            } else {  // No collision vertically
+                if (isCollidingHor) {
+                    if (motionComponent.surfaceReactionY == GROUND_WALKING) {
+                        positionComponent.y += yMovement
+                    } else {
+                        // Apply friction to the horizontal movement - Ratio to the left edge of the collider cell
+                        val xRatio = calculateRatio(
+                            xMovement,
+                            yPosMovedTop,
+                            xPosMovedLeadingEdge,
+                            gridSize
+                        )
+                        val yDeltaMove = yMovement * xRatio
+                        positionComponent.y += yDeltaMove
+                    }
+                } else {  // No collision horizontally - we don't need to resolve Y
+                    positionComponent.y += yMovement
+                }
+            }
+        } else {
+            // is moving down
+
+            isCollidingHor = true
+            isCollidingVer = true
+        }
+
+        return isCollidingHor || isCollidingVer
+    }
+
+
     /**
      * Orchestrates two-phase horizontal and vertical probing and resolution for a single sub-step displacement.
      *

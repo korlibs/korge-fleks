@@ -3,7 +3,7 @@ package korlibs.korge.fleks.entity.behavior
 
 // ---------- Lightweight Behavior Tree primitives ---------------------------------------------------------------------
 
-enum class BTStatus { Success, Failure, Running }
+enum class BTStatus { Success, Failure, Running, BreakWithSuccess, BreakWithFailure }
 
 interface BTNode {
     fun tick(): BTStatus
@@ -39,6 +39,8 @@ class SelectorNode(vararg children: BTNode) : BTNode {
                 BTStatus.Success -> return BTStatus.Success
                 BTStatus.Running -> return BTStatus.Running
                 BTStatus.Failure -> {}
+                BTStatus.BreakWithSuccess -> return BTStatus.BreakWithSuccess
+                BTStatus.BreakWithFailure -> return BTStatus.BreakWithFailure
             }
         }
         //println("WARNING: SelectorNode '${this::class.simpleName}' failed all children")
@@ -71,6 +73,8 @@ class SequenceNode(vararg children: BTNode) : BTNode {
                 BTStatus.Success -> {}
                 BTStatus.Failure -> return BTStatus.Failure
                 BTStatus.Running -> return BTStatus.Running
+                BTStatus.BreakWithSuccess -> return BTStatus.BreakWithSuccess
+                BTStatus.BreakWithFailure -> return BTStatus.BreakWithFailure
             }
         }
         return BTStatus.Success
@@ -98,12 +102,47 @@ class RepeaterNode(private val times: () -> Int, private var child: BTNode) : BT
                 BTStatus.Success -> {}
                 BTStatus.Failure -> return BTStatus.Failure
                 BTStatus.Running -> return BTStatus.Running
+                BTStatus.BreakWithSuccess -> return BTStatus.BreakWithSuccess
+                BTStatus.BreakWithFailure -> return BTStatus.BreakWithFailure
             }
         }
         return BTStatus.Success
     }
 }
 
+/**
+ * Decorator Nodes: A repeater node (symbol: [*]) that repeats its child a certain number of times or until a certain
+ * condition is met.
+ */
+class SequenceRepeaterNode(private val times: () -> Int, vararg children: BTNode) : BTNode {
+    private val children: List<BTNode>
+
+    init {
+        if (children.isEmpty()) {
+            println("ERROR: BTree - SequenceRepeaterNode must have at least one child")
+            this.children = emptyList()
+        } else {
+            // Create a list of children from the vararg parameter. We use a vararg parameter for convenience when constructing the behavior tree
+            this.children = children.toList()
+        }
+    }
+
+    override fun tick(): BTStatus {
+        val times = times.invoke()
+        repeat(times) {
+            children.forEach { child ->
+                when (child.tick()) {
+                    BTStatus.Success -> {}  // On success continue with next child
+                    BTStatus.Failure -> return BTStatus.Failure
+                    BTStatus.Running -> return BTStatus.Running
+                    BTStatus.BreakWithSuccess -> return BTStatus.Success  // Break loop
+                    BTStatus.BreakWithFailure -> return BTStatus.Failure  // Break loop
+                }
+            }
+        }
+        return BTStatus.Success
+    }
+}
 
 /**
  * First Leaf Nodes: An action node that perform an action and return always success, and
@@ -111,10 +150,16 @@ class RepeaterNode(private val times: () -> Int, private var child: BTNode) : BT
  * the condition is still being evaluated (e.g., waiting for a timer or an event). These nodes will directly
  * manipulate the blackboard to read/write values needed for the behavior tree logic.
  */
-class ActionNode(private val action: () -> Unit) : BTNode {
+class ActionSuccessNode(private val action: () -> Unit) : BTNode {
     override fun tick(): BTStatus {
         action.invoke()
         return BTStatus.Success
+    }
+}
+
+class ActionNode(private val action: () -> BTStatus) : BTNode {
+    override fun tick(): BTStatus {
+        return action.invoke()
     }
 }
 
