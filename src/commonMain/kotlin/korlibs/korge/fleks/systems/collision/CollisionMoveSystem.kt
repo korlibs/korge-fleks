@@ -16,7 +16,6 @@ import korlibs.korge.fleks.components.Position
 import korlibs.korge.fleks.components.Position.Companion.PositionComponent
 import korlibs.korge.fleks.logic.collision.CollisionHandler
 import korlibs.korge.fleks.logic.collision.CollisionResolver
-import korlibs.korge.fleks.logic.collision.NO_COLLISION_SLOPE
 import korlibs.math.isAlmostEquals
 import korlibs.math.toIntCeil
 import korlibs.math.toIntFloor
@@ -69,13 +68,17 @@ open class CollisionMoveSystem : IteratingSystem(
         // Step 1: Integrated Frame Displacement Calculation
         //
         // Total frame displacement is calculated from velocity and frame time (deltaTime)
-        val overallMovementX = motionComponent.velocityX * deltaTime
+        val overallMovementX = motionComponent.velocityX * motionComponent.damping * deltaTime
         val overallMovementY = motionComponent.velocityY * deltaTime  // Negative sign for upward movement - Y Axis is mirrored in the game
 
         // The number of steps which an object travels through a grid cell is defined either by its collision
         // rect size or the grid size, i.e. if the collision rect is smaller than the grid size we need to
         // check "more often" within a cell otherwise it is enough to check once per grid cell
-        val stepSize = min(min(collisionRect.width, collisionRect.height), gridSize)
+        val stepSize = if (collisionRect.width > 0.0 && collisionRect.height > 0.0) {
+            min(min(collisionRect.width, collisionRect.height), gridSize)
+        } else {
+            gridSize
+        }
 
         ////////////////////////////////////////////////////////////////////////////////////////////
         // Step 2: Movement Sub-Stepping (getCollisionSteps & processCollisionSteps)
@@ -98,14 +101,13 @@ open class CollisionMoveSystem : IteratingSystem(
         }
 
         // Smoothly adjust damping factor when running up or down a slope
-        val targetDamping = if (collisionComponent.isOnSlope) collisionComponent.slopeSpeedFactor else 1.0
+        val targetDamping = if (collisionComponent.isInSlopeTile) collisionComponent.slopeSpeedFactor else 1.0
         val lerpRate = (10.0 * deltaTime).coerceAtMost(1.0)
         var newDamping = motionComponent.damping + (targetDamping - motionComponent.damping) * lerpRate
         if (newDamping.isAlmostEquals(1.0, 0.0001)) {
             newDamping = 1.0
         }
         motionComponent.damping = newDamping
-        motionComponent.velocityX *= motionComponent.damping
 
         // Velocity values smaller than 0.0005 are zeroed out
         if (motionComponent.velocityX.isAlmostEquals(0.0005)) {

@@ -219,14 +219,14 @@ class WorldMapData {
      * @param right Right boundary in world coordinates (pixels)
      * @param top Top boundary in world coordinates (pixels)
      * @param bottom Bottom boundary in world coordinates (pixels)
-     * @param callback Function called for each non-zero collision cell with its world position (x, y) and size (w, h)
+     * @param callback Function called for each non-zero collision cell with its world position (x, y)
      */
     fun processCollision(
         left: Double,
         right: Double,
         top: Double,
         bottom: Double,
-        callback: (x: Double, y: Double, w: Double, h: Double) -> Unit
+        callback: (x: Double, y: Double) -> Unit
     ) {
         val tileSizeDouble = tileSize.toDouble()
         val cxStart = (left / tileSizeDouble).toIntFloor()
@@ -240,7 +240,7 @@ class WorldMapData {
                 if (collisionIndex != 0) {
                     val x = cx * tileSizeDouble
                     val y = cy * tileSizeDouble
-                    callback(x, y, tileSizeDouble, tileSizeDouble)
+                    callback(x, y)
                 }
             }
         }

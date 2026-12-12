@@ -7,7 +7,7 @@ import korlibs.korge.fleks.components.Motion
 import korlibs.korge.fleks.components.Position
 import korlibs.korge.fleks.utils.CollisionUtils.debugSaveGridCell
 import korlibs.korge.fleks.utils.CollisionUtils.debugSaveRatioPointX
-import korlibs.korge.fleks.utils.CollisionUtils.debugSaveRatioPointY
+import korlibs.math.toIntCeil
 import korlibs.math.toIntFloor
 import kotlin.math.abs
 import kotlin.math.max
@@ -36,6 +36,17 @@ class CollisionHandler(
 ) {
     private val gridSize: Double = worldMapData.tileSize.toDouble()
     private val collisionResolver = CollisionResolver(worldMapData)
+
+    /**
+     * Checks if a candidate tile cell (cx, cy) is a wall relative to the entity's foot level (footCy).
+     * A cell is a wall if it is above foot level (cy < footCy), or if at foot level (cy == footCy)
+     * the cell directly above it (cy - 1) is also a solid/collision tile.
+     */
+    private fun isWallCell(cx: Int, cy: Int, footCy: Int): Boolean {
+        if (cy < footCy) return true
+        if (cy == footCy && worldMapData.getCollisionIndex(cx, cy - 1) != 0) return true
+        return false
+    }
 
     /**
      * Constructs a 4-vertex quad polygon in world coordinates for a given tile cell.
@@ -104,6 +115,26 @@ class CollisionHandler(
         return if (t in 0.0..1.0 && s in 0.0..1.0) t else null
     }
 
+    private fun addPointsAlongEdge(
+        points: MutableList<Point2D>,
+        x1: Double, y1: Double,
+        x2: Double, y2: Double,
+        maxSpacing: Double
+    ) {
+        val distance = max(abs(x2 - x1), abs(y2 - y1))
+        if (distance <= maxSpacing) {
+            points.add(Point2D(x1, y1))
+            points.add(Point2D(x2, y2))
+        } else {
+            val numSegments = (distance / maxSpacing).toIntCeil()
+            val stepX = (x2 - x1) / numSegments
+            val stepY = (y2 - y1) / numSegments
+            for (i in 0..numSegments) {
+                points.add(Point2D(x1 + i * stepX, y1 + i * stepY))
+            }
+        }
+    }
+
     /**
      * Probes and resolves collision for a moved collision box against static level tile geometry
      * along the direct 2D movement trajectory.
@@ -163,46 +194,48 @@ class CollisionHandler(
         val top = min(yPosInitialTop, yPosMovedTop)
         val bottom = max(yPosInitialBottom, yPosMovedBottom)
 
-        val isMovingRight = xMovement > 0.0
-        val isMovingDown = yMovement > 0.0
-        val xPosMovedLeadingEdge = if (isMovingRight) xPosMovedRight else xPosMovedLeft
-        val yPosMovedLeadingEdge = if (isMovingDown) yPosMovedBottom else yPosMovedTop
+        // Step 2: Select probe points along leading edges and corners in movement direction
+        val rawCorners = mutableListOf<Point2D>()
+        val xLeading = if (xMovement >= 0.0) xPosInitialRight else xPosInitialLeft
+        val yLeading = if (yMovement >= 0.0) yPosInitialBottom else yPosInitialTop
 
-        // Step 2: Select leading corners in movement direction
-        val corners = mutableListOf<Point2D>()
-        if (xMovement >= 0.0 && yMovement >= 0.0) { // Moving Right & Down
-            corners.add(Point2D(xPosInitialRight, yPosInitialBottom)) // Bottom-Right (leading)
-            corners.add(Point2D(xPosInitialRight, yPosInitialTop))    // Top-Right
-            corners.add(Point2D(xPosInitialLeft, yPosInitialBottom))  // Bottom-Left
-        } else if (xMovement >= 0.0 && yMovement < 0.0) { // Moving Right & Up
-            corners.add(Point2D(xPosInitialRight, yPosInitialTop))    // Top-Right (leading)
-            corners.add(Point2D(xPosInitialRight, yPosInitialBottom)) // Bottom-Right
-            corners.add(Point2D(xPosInitialLeft, yPosInitialTop))     // Top-Left
-        } else if (xMovement < 0.0 && yMovement >= 0.0) { // Moving Left & Down
-            corners.add(Point2D(xPosInitialLeft, yPosInitialBottom))  // Bottom-Left (leading)
-            corners.add(Point2D(xPosInitialRight, yPosInitialBottom)) // Bottom-Right
-            corners.add(Point2D(xPosInitialLeft, yPosInitialTop))     // Top-Left
-        } else { // Moving Left & Up
-            corners.add(Point2D(xPosInitialLeft, yPosInitialTop))     // Top-Left (leading)
-            corners.add(Point2D(xPosInitialRight, yPosInitialTop))    // Top-Right
-            corners.add(Point2D(xPosInitialLeft, yPosInitialBottom))  // Bottom-Left
-        }
+        // 1. Leading vertical edge (probe for horizontal wall collision along the side)
+        addPointsAlongEdge(rawCorners, xLeading, yPosInitialTop, xLeading, yPosInitialBottom, gridSize)
 
-        var minT = 1.0
-        var hitOccurred = false
-        var hitEdgeIndex = -1
-        var hitCollisionIndex = 0
-        var hitCx = 0
-        var hitCy = 0
+        // 2. Leading horizontal edge (probe for vertical floor/ceiling collision)
+        addPointsAlongEdge(rawCorners, xPosInitialLeft, yLeading, xPosInitialRight, yLeading, gridSize)
+
+        // 3. Trailing bottom edge (probe for ground/footing along bottom)
+        addPointsAlongEdge(rawCorners, xPosInitialLeft, yPosInitialBottom, xPosInitialRight, yPosInitialBottom, gridSize)
+
+        val corners = rawCorners.distinct()
+
+        debugShapesComponent?.let { corners.forEach { point -> debugSaveRatioPointX(it, point.x, point.y) }}
+
+
+        var minTX = 1.0
+        var minTY = 1.0
+        var hitHorizontal = false
+        var hitVertical = false
+
+        var hitEdgeIndexH = -1
+        var hitEdgeIndexV = -1
+        var hitCollisionIndexV = 0
+        var hitCxV = 0
+        var hitCyV = 0
+
+        val footCy = (yPosInitialBottom / gridSize).toIntFloor()
 
         // Step 1 & 3: Iterate over candidate cells and check ray segment vs quad edge intersections
-        worldMapData.processCollision(left, right, top, bottom) { cellX, cellY, cellW, cellH ->
+        worldMapData.processCollision(left, right, top, bottom) { cellX, cellY ->
             val cx = (cellX / gridSize).toIntFloor()
             val cy = (cellY / gridSize).toIntFloor()
             val collisionIndex = worldMapData.getCollisionIndex(cx, cy)
 
             if (collisionIndex != 0) {
                 debugShapesComponent?.let { debugSaveGridCell(it, cx, cy, worldMapData.tileSize) }
+
+                val isWall = isWallCell(cx, cy, footCy)
 
                 val quad = getTileQuadPolygon(cx, cy, collisionIndex)
                 val quadEdges = arrayOf(
@@ -219,50 +252,81 @@ class CollisionHandler(
                     val s2y = corner.y + yMovement
 
                     for (edgeIdx in quadEdges.indices) {
+                        val isVertEdge = (edgeIdx == 0 || edgeIdx == 2)
+                        val isHorizEdge = (edgeIdx == 1 || edgeIdx == 3)
+
+                        // Skip vertical side edges (Edge 1 & 3) if the cell is not a wall
+                        if (isHorizEdge && !isWall) continue
+
                         val (e1, e2) = quadEdges[edgeIdx]
                         val t = segmentIntersection(s1x, s1y, s2x, s2y, e1.x, e1.y, e2.x, e2.y)
-                        if (t != null && t < minT) {
-                            minT = t
-                            hitOccurred = true
-                            hitEdgeIndex = edgeIdx
-                            hitCollisionIndex = collisionIndex
-                            hitCx = cx
-                            hitCy = cy
+                        if (t != null) {
+                            if (isHorizEdge && t < minTX) {
+                                minTX = t
+                                hitHorizontal = true
+                                hitEdgeIndexH = edgeIdx
+                            }
+                            if (isVertEdge && t < minTY) {
+                                minTY = t
+                                hitVertical = true
+                                hitEdgeIndexV = edgeIdx
+                                hitCollisionIndexV = collisionIndex
+                                hitCxV = cx
+                                hitCyV = cy
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Step 4: Direct 2D movement update & collision resolution
-        if (hitOccurred) {
-            val safetyMargin = 0.001
-            val allowedFraction = max(0.0, minT - safetyMargin)
+        val safetyMargin = 0.001
 
-            positionComponent.x += xMovement * allowedFraction
-            positionComponent.y += yMovement * allowedFraction
+        if (hitHorizontal) {
+            val allowedFractionX = max(0.0, minTX - safetyMargin)
+            positionComponent.x += xMovement * allowedFractionX
+            if (hitEdgeIndexH == 1 || xMovement > 0.0) collisionComponent.right = true
+            if (hitEdgeIndexH == 3 || xMovement < 0.0) collisionComponent.left = true
 
-            val hitIsVertical = (hitEdgeIndex == 0 || hitEdgeIndex == 2)
-            val hitIsHorizontal = (hitEdgeIndex == 1 || hitEdgeIndex == 3)
+            when (motionComponent.surfaceReactionX) {
+                Motion.GROUND_WALKING -> motionComponent.velocityX = 0.0
+                Motion.EXPLOSION_SLIDING -> {
+                    motionComponent.velocityX *= 0.07
+                    motionComponent.velocityY *= 0.1
+                }
+                Motion.BOUNCE -> motionComponent.velocityX *= -1.0
+                Motion.DESTROY -> motionComponent.velocityX = 0.0
+            }
+        } else {
+            positionComponent.x += xMovement
+        }
 
-            // Update direction collision flags based on hit edge and movement direction
-            if (hitEdgeIndex == 1 || (xMovement > 0.0 && hitIsHorizontal)) collisionComponent.right = true
-            if (hitEdgeIndex == 3 || (xMovement < 0.0 && hitIsHorizontal)) collisionComponent.left = true
+        if (hitVertical) {
+            val allowedFractionY = max(0.0, minTY - safetyMargin)
+            positionComponent.y += yMovement * allowedFractionY
 
-            if (hitEdgeIndex == 0 || (yMovement >= 0.0 && hitIsVertical)) {
+            if (hitEdgeIndexV == 0 || yMovement >= 0.0) {
                 collisionComponent.isGrounded = true
-                if (hitCollisionIndex != 1 && hitCollisionIndex != 0) {
-                    collisionComponent.isOnSlope = true
-                    var slopeVal = NO_COLLISION_SLOPE
-                    val xMid = (positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x + collisionComponent.rect.width * 0.5) % gridSize
-                    worldMapData.getCollisionSlope(hitCx, hitCy, xMid) { s, _ -> slopeVal = s }
-                    collisionComponent.slopeValue = slopeVal
+                if (hitCollisionIndexV != 1 && hitCollisionIndexV != 0) {
+                    collisionComponent.isInSlopeTile = true
+                    if (xMovement != 0.0) {
+                        val xPosLeft = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
+                        val xPosRight = xPosLeft + collisionComponent.rect.width
+                        val leadingFootX = if (xMovement > 0.0) xPosRight else xPosLeft
 
-                    // Slope speed adjustment: determine if running UP or DOWN slope
+                        val xr = (leadingFootX - hitCxV * gridSize).coerceIn(0.0, gridSize)
+                        var slopeVal = NO_COLLISION_SLOPE
+                        worldMapData.getCollisionSlope(hitCxV, hitCyV, xr) { s, _ -> slopeVal = s }
+                        collisionComponent.slopeValue = slopeVal
+                    }
+
+                    // Lift/adjust entity Y position directly to the slope surface height based on leading corner
+                    positionComponent.y = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
+
                     var slopeL = 0.0
                     var slopeR = 0.0
-                    worldMapData.getCollisionSlope(hitCx, hitCy, 0.0) { s, _ -> slopeL = s }
-                    worldMapData.getCollisionSlope(hitCx, hitCy, gridSize) { s, _ -> slopeR = s }
+                    worldMapData.getCollisionSlope(hitCxV, hitCyV, 0.0) { s, _ -> slopeL = s }
+                    worldMapData.getCollisionSlope(hitCxV, hitCyV, gridSize) { s, _ -> slopeR = s }
                     val deltaSlope = slopeR - slopeL
 
                     val vx = motionComponent.velocityX
@@ -273,236 +337,23 @@ class CollisionHandler(
                 }
             }
 
-            if (hitEdgeIndex == 2 || (yMovement < 0.0 && hitIsVertical)) {
+            if (hitEdgeIndexV == 2 || (yMovement < 0.0 && !collisionComponent.isGrounded)) {
                 collisionComponent.isCollidingAbove = true
             }
 
-            // Adjust velocity components based on surface reactions
-            if (hitIsVertical) {
-                when (motionComponent.surfaceReactionY) {
-                    Motion.GROUND_WALKING -> motionComponent.velocityY = 0.0
-                    Motion.EXPLOSION_SLIDING -> {
-                        motionComponent.velocityY *= 0.07
-                        motionComponent.velocityX *= 0.1
-                    }
-                    Motion.BOUNCE -> motionComponent.velocityY *= -1.0
-                    Motion.DESTROY -> motionComponent.velocityY = 0.0
+            when (motionComponent.surfaceReactionY) {
+                Motion.GROUND_WALKING -> motionComponent.velocityY = 0.0
+                Motion.EXPLOSION_SLIDING -> {
+                    motionComponent.velocityY *= 0.07
+                    motionComponent.velocityX *= 0.1
                 }
+                Motion.BOUNCE -> motionComponent.velocityY *= -1.0
+                Motion.DESTROY -> motionComponent.velocityY = 0.0
             }
-
-            if (hitIsHorizontal) {
-                when (motionComponent.surfaceReactionX) {
-                    Motion.GROUND_WALKING -> motionComponent.velocityX = 0.0
-                    Motion.EXPLOSION_SLIDING -> {
-                        motionComponent.velocityX *= 0.07
-                        motionComponent.velocityY *= 0.1
-                    }
-                    Motion.BOUNCE -> motionComponent.velocityX *= -1.0
-                    Motion.DESTROY -> motionComponent.velocityX = 0.0
-                }
-            }
-
-            return true
         } else {
-            positionComponent.x += xMovement
             positionComponent.y += yMovement
-            return false
         }
-    }
 
-    /**
-     * Probes the horizontally leading edge of the moved collision box across [verticalSteps] sample points against static level geometry.
-     *
-     * Samples along the $Y$-axis from top-to-bottom (when moving down or stationary) or bottom-to-top (when moving up)
-     * to check if any probed point intersects a solid tile cell in `worldMapData`.
-     *
-     * @param yPosTop Top boundary coordinate of the collision box.
-     * @param yPosBottom Bottom boundary coordinate of the collision box.
-     * @param xPosMovedLeadingEdge Target $X$-coordinate of the leading vertical edge after horizontal movement.
-     * @param verticalSteps Number of vertical sub-step sample points along the leading edge.
-     * @param debugShapesComponent Optional component for visual debugging of probe points and checked grid cells.
-     * @return `true` if any probed point intersects a solid level tile; `false` otherwise.
-     */
-    fun probeCollisionHorizontally(
-        yPosTop: Double,
-        yPosBottom: Double,
-        xPosMovedLeadingEdge: Double,
-        verticalSteps: Int,
-        isOnSlope: Boolean,
-        debugShapesComponent: DebugCollisionShapes?
-    ): Boolean {
-        // Horizontal movement probe: sample y along the vertical leading edge (xPosMovedLeadingEdge)
-        for (i in 0..verticalSteps) {
-            // When we are on a slope do not sample the bottom probe position
-            if (isOnSlope && i == 0) continue
-
-            // Calculate the cell index and probe the cell for collision
-            val yPosMovedProbe = max(yPosBottom - i * gridSize, yPosTop)
-            val cxProbe = (xPosMovedLeadingEdge / gridSize).toIntFloor()
-            val cyProbe = (yPosMovedProbe / gridSize).toIntFloor()
-
-            debugShapesComponent?.let { debugSaveRatioPointX(it, xPosMovedLeadingEdge, yPosMovedProbe) }
-            debugShapesComponent?.let { debugSaveGridCell(it, cxProbe, cyProbe, worldMapData.tileSize) }
-
-            if (worldMapData.hasCollision(cxProbe, cyProbe)) return true
-        }
-        return false
-    }
-
-    /**
-     * Probes the horizontally leading edge across [verticalSteps] sample points for non-grounded / airborne objects
-     * against all static geometry including slope tile surfaces.
-     *
-     * @param yPosTop Top boundary coordinate of the collision box.
-     * @param yPosBottom Bottom boundary coordinate of the collision box.
-     * @param xPosMovedLeadingEdge Target $X$-coordinate of the leading vertical edge after horizontal movement.
-     * @param verticalSteps Number of vertical sub-step sample points along the leading edge.
-     * @param debugShapesComponent Optional component for visual debugging of probe points and checked grid cells.
-     * @return `true` if any probed point intersects solid tiles or a sloped ground surface; `false` otherwise.
-     */
-    fun probeAirborneCollisionHorizontally(
-        yPosTop: Double,
-        yPosBottom: Double,
-        xPosMovedLeadingEdge: Double,
-        verticalSteps: Int,
-        debugShapesComponent: DebugCollisionShapes? = null
-    ): Boolean {
-        for (i in 0..verticalSteps) {
-            val yPosMovedProbe = min(yPosTop + i * gridSize, yPosBottom)
-            val cxProbe = (xPosMovedLeadingEdge / gridSize).toIntFloor()
-            val cyProbe = (yPosMovedProbe / gridSize).toIntFloor()
-
-            debugShapesComponent?.let { debugSaveRatioPointX(it, xPosMovedLeadingEdge, yPosMovedProbe) }
-            debugShapesComponent?.let { debugSaveGridCell(it, cxProbe, cyProbe, worldMapData.tileSize) }
-
-            if (worldMapData.hasCollisionAtPoint(xPosMovedLeadingEdge, yPosMovedProbe)) return true
-        }
-        return false
-    }
-
-    /**
-     * Probes the vertically leading edge across [horizontalSteps] sample points for non-grounded / airborne objects
-     * against all static geometry including slope tile surfaces.
-     *
-     * @param xPosMovedLeft Left boundary $X$-coordinate of the moved collision box.
-     * @param xPosMovedRight Right boundary $X$-coordinate of the moved collision box.
-     * @param yPosMovedLeadingEdge Target $Y$-coordinate of the leading horizontal edge after vertical movement.
-     * @param horizontalSteps Number of horizontal sub-step sample points along the leading edge.
-     * @param debugShapesComponent Optional component for visual debugging of probe points and checked grid cells.
-     * @return `true` if any probed point intersects solid tiles or a sloped ground surface; `false` otherwise.
-     */
-    fun probeAirborneCollisionVertically(
-        xPosMovedLeft: Double,
-        xPosMovedRight: Double,
-        yPosMovedLeadingEdge: Double,
-        horizontalSteps: Int,
-        debugShapesComponent: DebugCollisionShapes? = null
-    ): Boolean {
-        for (i in 0..horizontalSteps) {
-            val xPosMovedProbe = min(xPosMovedLeft + i * gridSize, xPosMovedRight)
-            val cxProbe = (xPosMovedProbe / gridSize).toIntFloor()
-            val cyProbe = (yPosMovedLeadingEdge / gridSize).toIntFloor()
-
-            debugShapesComponent?.let { debugSaveRatioPointY(it, xPosMovedProbe, yPosMovedLeadingEdge) }
-            debugShapesComponent?.let { debugSaveGridCell(it, cxProbe, cyProbe, worldMapData.tileSize) }
-
-            if (worldMapData.hasCollisionAtPoint(xPosMovedProbe, yPosMovedLeadingEdge)) return true
-        }
-        return false
-    }
-
-    /**
-     * Probes the vertically leading edge of the moved collision box across [horizontalSteps] sample points against static level geometry.
-     *
-     * Samples along the $X$-axis from left-to-right (when moving right or stationary) or right-to-left (when moving left)
-     * to check if any probed point intersects a solid tile cell in `worldMapData`.
-     *
-     * @param xPosMovedLeft Left boundary $X$-coordinate of the moved collision box.
-     * @param xPosMovedRight Right boundary $X$-coordinate of the moved collision box.
-     * @param yPosMovedLeadingEdge Target $Y$-coordinate of the leading horizontal edge after vertical movement.
-     * @param horizontalSteps Number of horizontal sub-step sample points along the leading edge.
-     * @param debugShapesComponent Optional component for visual debugging of probe points and checked grid cells.
-     * @return `true` if any probed point intersects a solid level tile; `false` otherwise.
-     */
-    fun probeCollisionVertically(
-        xPosMovedLeft: Double,
-        xPosMovedRight: Double,
-        yPosMovedLeadingEdge: Double,
-        horizontalSteps: Int,
-        debugShapesComponent: DebugCollisionShapes? = null
-    ): Boolean {
-        // Vertical movement probe: sample x along the horizontal leading edge (yPosMovedLeadingEdge)
-        // e.g. when the player is standing on a platform --> we collide here
-        for (i in 0..horizontalSteps) {
-            // Calculate the cell index and probe the cell for collision
-            val xPosMovedProbe = min(xPosMovedLeft + i * gridSize, xPosMovedRight)
-            val cxProbe = (xPosMovedProbe / gridSize).toIntFloor()
-            val cyProbe = (yPosMovedLeadingEdge / gridSize).toIntFloor()
-
-            debugShapesComponent?.let { debugSaveRatioPointY(it, xPosMovedProbe, yPosMovedLeadingEdge) }
-            debugShapesComponent?.let { debugSaveGridCell(it, cxProbe, cyProbe, worldMapData.tileSize) }
-
-            if (worldMapData.hasCollision(cxProbe, cyProbe)) return true
-        }
-        return false
-    }
-
-    /**
-     * Probes for slope collision height at the horizontal midpoint of the leading horizontal edge.
-     *
-     * Selects the top or bottom leading edge based on vertical movement direction and queries
-     * `worldMapData` for any slope value defined at that cell and sub-pixel position.
-     *
-     * @param yMovement Vertical movement delta for the sub-step in pixels.
-     * @param xCollisionRectLeft Left boundary $X$-coordinate of the collision box.
-     * @param xCollisionRectRight Right boundary $X$-coordinate of the collision box.
-     * @param yCollisionRectTop Top boundary $Y$-coordinate of the collision box.
-     * @param yCollisionRectBottom Bottom boundary $Y$-coordinate of the collision box.
-     * @param debugShapesComponent Optional component for visual debugging of probe points and checked grid cells.
-     * @param callback The collision slope height value and damp value are returned at the probed position through the callback.
-     */
-    fun probeHorizontalSlopes(
-        yMovement: Double,
-        xCollisionRectLeft: Double,
-        xCollisionRectRight: Double,
-        yCollisionRectTop: Double,
-        yCollisionRectBottom: Double,
-        debugShapesComponent: DebugCollisionShapes? = null,
-        callback: (slopeValue: Double, dampingValue: Double) -> Unit
-    ) {
-        val xPosProbe = (xCollisionRectLeft + xCollisionRectRight) / 2.0
-        val yPosProbe = if (yMovement < 0.0) yCollisionRectTop else yCollisionRectBottom  // Moving up - Y Axis inverted
-
-        val cx: Int = (xPosProbe / gridSize).toIntFloor()
-        val cy: Int = (yPosProbe / gridSize).toIntFloor()
-        val xr: Double = xPosProbe % gridSize
-
-        debugShapesComponent?.let { debugSaveRatioPointY(it, xPosProbe, yPosProbe) }
-
-        worldMapData.getCollisionSlope(cx, cy, xr, callback)
-    }
-
-    /**
-     * Probes for slope collision height beneath the collision box. Must be in the middle of the bottom
-     * collision rect edge.
-     *
-     * @param xCollisionRectMiddle Target $X$-coordinate along the middle edge to probe.
-     * @param yCollisionRectBottom Target $Y$-coordinate along the bottom edge to probe.
-     * @return The slope height value at the probed position.
-     */
-    fun probeSlopeBeneath(
-        xCollisionRectMiddle: Double,
-        yCollisionRectBottom: Double,
-        debugShapesComponent: DebugCollisionShapes? = null
-    ): Double {
-        val cx: Int = (xCollisionRectMiddle / gridSize).toIntFloor()
-        val cy: Int = (yCollisionRectBottom / gridSize).toIntFloor()
-        val xr: Double = xCollisionRectMiddle % gridSize
-
-        debugShapesComponent?.let { debugSaveGridCell(it, cx, cy, worldMapData.tileSize)}
-
-        var slopeBeneath = NO_COLLISION_SLOPE
-        worldMapData.getCollisionSlope(cx, cy, xr) { slopeValue, _ -> slopeBeneath = slopeValue }
-        return slopeBeneath
+        return hitHorizontal || hitVertical
     }
 }
