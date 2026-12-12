@@ -35,18 +35,12 @@ class CollisionHandler(
     private val worldMapData: WorldMapData
 ) {
     private val gridSize: Double = worldMapData.tileSize.toDouble()
-    private val collisionResolver = CollisionResolver(worldMapData)
 
     /**
-     * Checks if a candidate tile cell (cx, cy) is a wall relative to the entity's foot level (footCy).
-     * A cell is a wall if it is above foot level (cy < footCy), or if at foot level (cy == footCy)
-     * the cell directly above it (cy - 1) is also a solid/collision tile.
+     * Checks if a candidate tile cell ver index (cy) is a wall relative to the entity's foot level (footCy).
+     * A cell is a wall if it is above foot level (cy < footCy).
      */
-    private fun isWallCell(cx: Int, cy: Int, footCy: Int): Boolean {
-        if (cy < footCy) return true
-        if (cy == footCy && worldMapData.getCollisionIndex(cx, cy - 1) != 0) return true
-        return false
-    }
+    private fun isWallCell(cy: Int, footCy: Int): Boolean = cy < footCy
 
     /**
      * Constructs a 4-vertex quad polygon in world coordinates for a given tile cell.
@@ -192,7 +186,7 @@ class CollisionHandler(
         val left = min(xPosInitialLeft, xPosMovedLeft)
         val right = max(xPosInitialRight, xPosMovedRight)
         val top = min(yPosInitialTop, yPosMovedTop)
-        val bottom = max(yPosInitialBottom, yPosMovedBottom)
+        val bottom = max(yPosInitialBottom, yPosMovedBottom) + if (yMovement >= 0.0) gridSize else 0.0
 
         // Step 2: Select probe points along leading edges and corners in movement direction
         val rawCorners = mutableListOf<Point2D>()
@@ -235,7 +229,55 @@ class CollisionHandler(
             if (collisionIndex != 0) {
                 debugShapesComponent?.let { debugSaveGridCell(it, cx, cy, worldMapData.tileSize) }
 
-                val isWall = isWallCell(cx, cy, footCy)
+                // Check slope/ground proximity snap at foot corner
+                if (yMovement >= 0.0) {
+                    val xPosLeftMoved = positionComponent.x + xMovement + positionComponent.offsetX + collisionComponent.rect.x
+                    val xPosRightMoved = xPosLeftMoved + collisionComponent.rect.width
+
+                    var slopeL = 0.0
+                    var slopeR = 0.0
+                    worldMapData.getCollisionSlope(cx, cy, 0.0) { s, _ -> slopeL = s }
+                    worldMapData.getCollisionSlope(cx, cy, gridSize) { s, _ -> slopeR = s }
+                    val deltaSlope = slopeR - slopeL
+
+                    val footXMoved = if (deltaSlope > 0.0) xPosRightMoved else if (deltaSlope < 0.0) xPosLeftMoved else xPosLeftMoved + collisionComponent.rect.width * 0.5
+                    val footYMoved = positionComponent.y + yMovement + positionComponent.offsetY + collisionComponent.rect.y + collisionComponent.rect.height
+
+                    val cellLeft = cx * gridSize
+                    val cellRight = cellLeft + gridSize
+
+                    if (footXMoved >= cellLeft - 1.0 && footXMoved <= cellRight + 1.0) {
+                        val xr = (footXMoved - cellLeft).coerceIn(0.0, gridSize)
+                        if (collisionIndex != 1) {
+                            var slopeVal = NO_COLLISION_SLOPE
+                            worldMapData.getCollisionSlope(cx, cy, xr) { s, _ -> slopeVal = s }
+                            if (slopeVal > 0.0) {
+                                val slopeGroundY = (cy + 1) * gridSize - slopeVal
+                                if (footYMoved >= slopeGroundY - 4.0 && footYMoved <= (cy + 1) * gridSize + 4.0) {
+                                    hitVertical = true
+                                    hitEdgeIndexV = 0
+                                    hitCollisionIndexV = collisionIndex
+                                    hitCxV = cx
+                                    hitCyV = cy
+                                    minTY = 0.0
+                                }
+                            }
+                        } else if (worldMapData.getCollisionIndex(cx, cy - 1) == 0) {
+                            // Solid tile top surface proximity check (only for open floor tiles with air above, not solid filler under slopes)
+                            val solidGroundY = cy * gridSize
+                            if (footYMoved >= solidGroundY - 4.0 && footYMoved <= solidGroundY + 4.0) {
+                                hitVertical = true
+                                hitEdgeIndexV = 0
+                                hitCollisionIndexV = 1
+                                hitCxV = cx
+                                hitCyV = cy
+                                minTY = 0.0
+                            }
+                        }
+                    }
+                }
+
+                val isWall = isWallCell(cy, footCy)
 
                 val quad = getTileQuadPolygon(cx, cy, collisionIndex)
                 val quadEdges = arrayOf(
@@ -257,6 +299,12 @@ class CollisionHandler(
 
                         // Skip vertical side edges (Edge 1 & 3) if the cell is not a wall
                         if (isHorizEdge && !isWall) continue
+
+                        // Skip floor edge (Edge 0) when moving UP (jumping)
+                        if (edgeIdx == 0 && yMovement < 0.0) continue
+
+                        // Skip ceiling edge (Edge 2) when moving DOWN (falling)
+                        if (edgeIdx == 2 && yMovement > 0.0) continue
 
                         val (e1, e2) = quadEdges[edgeIdx]
                         val t = segmentIntersection(s1x, s1y, s2x, s2y, e1.x, e1.y, e2.x, e2.y)
@@ -309,19 +357,6 @@ class CollisionHandler(
                 collisionComponent.isGrounded = true
                 if (hitCollisionIndexV != 1 && hitCollisionIndexV != 0) {
                     collisionComponent.isInSlopeTile = true
-                    if (xMovement != 0.0) {
-                        val xPosLeft = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
-                        val xPosRight = xPosLeft + collisionComponent.rect.width
-                        val leadingFootX = if (xMovement > 0.0) xPosRight else xPosLeft
-
-                        val xr = (leadingFootX - hitCxV * gridSize).coerceIn(0.0, gridSize)
-                        var slopeVal = NO_COLLISION_SLOPE
-                        worldMapData.getCollisionSlope(hitCxV, hitCyV, xr) { s, _ -> slopeVal = s }
-                        collisionComponent.slopeValue = slopeVal
-                    }
-
-                    // Lift/adjust entity Y position directly to the slope surface height based on leading corner
-                    positionComponent.y = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
 
                     var slopeL = 0.0
                     var slopeR = 0.0
@@ -331,9 +366,31 @@ class CollisionHandler(
 
                     val vx = motionComponent.velocityX
                     val isRunningUp = (deltaSlope > 0.0 && vx > 0.0) || (deltaSlope < 0.0 && vx < 0.0)
-                    val isRunningDown = (deltaSlope > 0.0 && vx < 0.0) || (deltaSlope < 0.0 && vx > 0.0)
+                    val isRunningDown = (deltaSlope > 0.0 && (xMovement < 0.0 || vx < 0.0)) || (deltaSlope < 0.0 && (xMovement > 0.0 || vx > 0.0))
+
+                    val xPosLeft = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
+                    val xPosRight = xPosLeft + collisionComponent.rect.width
+
+                    // The entity's flat bottom edge rests on top of the slope surface at the highest point under its bounding box:
+                    // xPosRight when slope rises to the right (deltaSlope > 0), xPosLeft when slope falls to the right (deltaSlope < 0)
+                    val footX = if (deltaSlope > 0.0) xPosRight else if (deltaSlope < 0.0) xPosLeft else xPosLeft + collisionComponent.rect.width * 0.5
+
+                    val xr = (footX - hitCxV * gridSize).coerceIn(0.0, gridSize)
+                    var slopeVal = NO_COLLISION_SLOPE
+                    worldMapData.getCollisionSlope(hitCxV, hitCyV, xr) { s, _ -> slopeVal = s }
+                    collisionComponent.slopeValue = slopeVal
+
+                    // Lift/adjust entity Y position directly to the slope surface height based on selected foot corner
+                    positionComponent.y = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
 
                     collisionComponent.slopeSpeedFactor = if (isRunningUp) 0.85 else if (isRunningDown) 1.15 else 1.0
+                } else if (hitCollisionIndexV == 1) {
+                    collisionComponent.isInSlopeTile = false
+                    collisionComponent.slopeValue = NO_COLLISION_SLOPE
+                    collisionComponent.slopeSpeedFactor = 1.0
+
+                    // Snap entity Y position directly to top of solid tile grid line
+                    positionComponent.y = hitCyV * gridSize - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
                 }
             }
 
