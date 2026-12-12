@@ -212,6 +212,41 @@ class WorldMapData {
     }
 
     /**
+     * Runs the callback for each cell located between the left, right, top, and bottom world coordinates
+     * where the collision index is not zero (i.e. non-empty collision tiles).
+     *
+     * @param left Left boundary in world coordinates (pixels)
+     * @param right Right boundary in world coordinates (pixels)
+     * @param top Top boundary in world coordinates (pixels)
+     * @param bottom Bottom boundary in world coordinates (pixels)
+     * @param callback Function called for each non-zero collision cell with its world position (x, y) and size (w, h)
+     */
+    fun processCollision(
+        left: Double,
+        right: Double,
+        top: Double,
+        bottom: Double,
+        callback: (x: Double, y: Double, w: Double, h: Double) -> Unit
+    ) {
+        val tileSizeDouble = tileSize.toDouble()
+        val cxStart = (left / tileSizeDouble).toIntFloor()
+        val cxEnd = (right / tileSizeDouble).toIntFloor()
+        val cyStart = (top / tileSizeDouble).toIntFloor()
+        val cyEnd = (bottom / tileSizeDouble).toIntFloor()
+
+        for (cx in cxStart..cxEnd) {
+            for (cy in cyStart..cyEnd) {
+                val collisionIndex = getCollisionIndex(cx, cy)
+                if (collisionIndex != 0) {
+                    val x = cx * tileSizeDouble
+                    val y = cy * tileSizeDouble
+                    callback(x, y, tileSizeDouble, tileSizeDouble)
+                }
+            }
+        }
+    }
+
+    /**
      * Iterate over all tiles within the given view port area and call the renderCall function for each tile.
      *
      * The view port area can overlap up to 4 level chunks, so we need to check in which chunks the view port corners are

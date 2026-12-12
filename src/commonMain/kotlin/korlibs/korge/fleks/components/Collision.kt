@@ -31,6 +31,8 @@ class Collision private constructor(
     var isGrounded: Boolean = false,
 
     var slopeValue: Double = NO_COLLISION_SLOPE,
+    var isOnSlope: Boolean = false,
+    var slopeSpeedFactor: Double = 1.0,
     var jumpEnergy: Double = 0.0,  // Used to store the maximum jump velocity of the player which is then decreased over time
 
     // Collision rectangle which contains size and anchor point to the pivot point of the entity
@@ -61,6 +63,8 @@ class Collision private constructor(
         isGrounded = from.isGrounded
 
         slopeValue = from.slopeValue
+        isOnSlope = from.isOnSlope
+        slopeSpeedFactor = from.slopeSpeedFactor
         jumpEnergy = from.jumpEnergy
 
         // Collision rectangle data
@@ -80,6 +84,8 @@ class Collision private constructor(
         isGrounded = false
 
         slopeValue = NO_COLLISION_SLOPE
+        isOnSlope = false
+        slopeSpeedFactor = 1.0
         jumpEnergy = 0.0
 
         // Collision rectangle data

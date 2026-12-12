@@ -45,10 +45,10 @@ class CollisionMoveSystemTest {
             yPosBottom: Double,
             xPosMovedLeadingEdge: Double,
             verticalSteps: Int,
-            slopeValue: Double = 0.0,
+            isOnSlope: Boolean = false,
             debugShapesComponent: DebugCollisionShapes? = null,
         ): Boolean = collisionHandler.probeCollisionHorizontally(
-            yPosTop, yPosBottom, xPosMovedLeadingEdge, verticalSteps, slopeValue, debugShapesComponent
+            yPosTop, yPosBottom, xPosMovedLeadingEdge, verticalSteps, isOnSlope, debugShapesComponent
         )
 
         fun testProbeCollisionVertically(
@@ -62,25 +62,25 @@ class CollisionMoveSystemTest {
         )
 
         fun testResolveCollisionHorizontally(
-            xMovement: Double,
+            isMovingRight: Boolean,
             xPosMovedLeadingEdge: Double,
             positionComponent: Position,
             motionComponent: korlibs.korge.fleks.components.Motion,
             collisionComponent: korlibs.korge.fleks.components.Collision,
             gridSize: Double,
         ) = collisionResolver.resolveCollisionHorizontally(
-            xMovement, xPosMovedLeadingEdge, positionComponent, motionComponent, collisionComponent, gridSize
+            isMovingRight, xPosMovedLeadingEdge, positionComponent, motionComponent, collisionComponent, gridSize
         )
 
         fun testResolveCollisionVertically(
-            yMovement: Double,
+            isMovingDown: Boolean,
             yPosMovedLeadingEdge: Double,
             positionComponent: Position,
             motionComponent: korlibs.korge.fleks.components.Motion,
             collisionComponent: korlibs.korge.fleks.components.Collision,
             gridSize: Double,
         ) = collisionResolver.resolveCollisionVertically(
-            yMovement, yPosMovedLeadingEdge, positionComponent, motionComponent, collisionComponent, gridSize
+            isMovingDown, yPosMovedLeadingEdge, positionComponent, motionComponent, collisionComponent, gridSize
         )
 
         fun testCheckPlayfieldBoundaries(positionComponent: Position) =
@@ -417,7 +417,7 @@ class CollisionMoveSystemTest {
         }
 
         collisionMoveSystem.testResolveCollisionHorizontally(
-            xMovement = 10.0,
+            isMovingRight = true,
             xPosMovedLeadingEdge = 49.0, // cell 3 starts at 48px
             positionComponent = pos,
             motionComponent = motion,
@@ -440,7 +440,7 @@ class CollisionMoveSystemTest {
         }
 
         collisionMoveSystem.testResolveCollisionHorizontally(
-            xMovement = 10.0,
+            isMovingRight = true,
             xPosMovedLeadingEdge = 49.0,
             positionComponent = pos,
             motionComponent = motion,
@@ -461,7 +461,7 @@ class CollisionMoveSystemTest {
         }
 
         collisionMoveSystem.testResolveCollisionHorizontally(
-            xMovement = 10.0,
+            isMovingRight = true,
             xPosMovedLeadingEdge = 49.0,
             positionComponent = pos,
             motionComponent = motion,
@@ -482,7 +482,7 @@ class CollisionMoveSystemTest {
         }
 
         collisionMoveSystem.testResolveCollisionHorizontally(
-            xMovement = -10.0,
+            isMovingRight = false,
             xPosMovedLeadingEdge = 31.0, // cell 1
             positionComponent = pos,
             motionComponent = motion,
@@ -509,7 +509,7 @@ class CollisionMoveSystemTest {
         }
 
         collisionMoveSystem.testResolveCollisionVertically(
-            yMovement = 10.0,
+            isMovingDown = true,
             yPosMovedLeadingEdge = 2785.0, // cell 174
             positionComponent = pos,
             motionComponent = motion,
@@ -532,7 +532,7 @@ class CollisionMoveSystemTest {
         }
 
         collisionMoveSystem.testResolveCollisionVertically(
-            yMovement = 10.0,
+            isMovingDown = true,
             yPosMovedLeadingEdge = 2785.0,
             positionComponent = pos,
             motionComponent = motion,
@@ -553,7 +553,7 @@ class CollisionMoveSystemTest {
         }
 
         collisionMoveSystem.testResolveCollisionVertically(
-            yMovement = -10.0,
+            isMovingDown = false,
             yPosMovedLeadingEdge = 40.0, // cell 2
             positionComponent = pos,
             motionComponent = motion,

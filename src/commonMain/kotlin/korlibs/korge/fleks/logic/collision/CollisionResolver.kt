@@ -76,32 +76,6 @@ class CollisionResolver(
     }
 
     /**
-     * Resolves a horizontal collision by adjusting horizontal position so that the object is placed on the slope.
-     *
-     *
-     */
-    // TODO
-    fun intersectSlopeHorizontally(
-        xMovement: Double,
-        xPosMovedLeadingEdge: Double,
-        positionComponent: Position,
-        motionComponent: Motion,
-        collisionComponent: Collision,
-        gridSize: Double
-    ) {
-        val yPos = positionComponent.y + positionComponent.offsetY //+ co
-        // Intersect with the slope function and resolve the horizontal movement
-        val cx: Int = (xPosMovedLeadingEdge / gridSize).toIntFloor()
-        val cy: Int = (yPos / gridSize).toIntFloor()
-
-//        debugShapesComponent?.let { debugSaveGridCell(it, cx, cy, worldMapData.tileSize)}
-
-//        var slopeBeneath = NO_COLLISION_SLOPE
-//        worldMapData.getCollisionSlope(cx, cy, xr) { slopeValue, _ -> slopeBeneath = slopeValue }
-//        return slopeBeneath
-    }
-
-    /**
      * Resolves a vertical collision by adjusting vertical velocity based on [Motion.surfaceReactionY],
      * snapping the entity's $Y$-position outside the colliding tile cell, and updating collision flags (`isGrounded` or `isCollidingAbove`).
      *
