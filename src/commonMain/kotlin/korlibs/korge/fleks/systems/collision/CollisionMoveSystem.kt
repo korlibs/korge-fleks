@@ -91,6 +91,7 @@ open class CollisionMoveSystem : IteratingSystem(
             // Reset collision flags if the entity is moving
             collisionComponent.right = false
             collisionComponent.left = false
+            collisionComponent.isInFrontOfWall = false
             wasGroundedLastFrame = collisionComponent.isGrounded
             collisionComponent.isGrounded = false
             collisionComponent.isCollidingAbove = false

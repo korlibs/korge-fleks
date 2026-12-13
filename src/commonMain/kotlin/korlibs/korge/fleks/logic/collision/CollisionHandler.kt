@@ -205,9 +205,6 @@ class CollisionHandler(
 
         val corners = rawCorners.distinct()
 
-//        debugShapesComponent?.let { corners.forEach { point -> debugSaveRatioPointY(it, point.x, point.y) }}
-
-
         var minTX = 1.0
         var minTY = 1.0
         var hitHorizontal = false
@@ -252,7 +249,7 @@ class CollisionHandler(
                             worldMapData.getCollisionSlope(cx, cy, xr) { s, _ -> slopeVal = s }
                             if (slopeVal > 0.0) {
                                 val slopeGroundY = (cy + 1) * gridSize - slopeVal
-                                if (footYMoved >= slopeGroundY - 4.0 && footYMoved <= (cy + 1) * gridSize + 4.0) {
+                                if (footYMoved >= slopeGroundY - 2.0 && footYMoved <= (cy + 1) * gridSize + 2.0) {
                                     hitVertical = true
                                     hitEdgeIndexV = 0
                                     hitCollisionIndexV = collisionIndex
@@ -265,8 +262,8 @@ class CollisionHandler(
                             // Solid tile top surface proximity check (only for open floor tiles with air above, not solid filler under slopes).
                             // Extended submerge margin (+4.0) is only allowed when coming off a slope tile; airborne jumps use +1.0 to prevent wall tunneling.
                             val solidGroundY = cy * gridSize
-                            val maxSubmerge = if (collisionComponent.isInSlopeTile) 4.0 else 0.0
-                            if (footYMoved >= solidGroundY - 4.0 && footYMoved <= solidGroundY + maxSubmerge) {
+                            val maxSubmerge = if (collisionComponent.isInSlopeTile) 2.0 else 0.0
+                            if (footYMoved >= solidGroundY - 2.0 && footYMoved <= solidGroundY + maxSubmerge) {
                                 hitVertical = true
                                 hitEdgeIndexV = 0
                                 hitCollisionIndexV = 1
@@ -308,7 +305,7 @@ class CollisionHandler(
                         if (isHorizEdge && !isWall) continue
 
                         // Skip vertical side edges (Edge 1 & 3) if probe point is stepping onto top surface of platform
-                        val maxStepUp = if (collisionComponent.isInSlopeTile) 3.5 else 0.0
+                        val maxStepUp = if (collisionComponent.isInSlopeTile) 2.0 else 0.0
                         if (isHorizEdge && s1y <= cy * gridSize + maxStepUp) continue
 
                         // Skip floor edge (Edge 0) when moving UP (jumping) or if probe point is not on bottom edge (feet)
@@ -344,8 +341,9 @@ class CollisionHandler(
         if (hitHorizontal) {
             val allowedFractionX = max(0.0, minTX - safetyMargin)
             positionComponent.x += xMovement * allowedFractionX
-            if (hitEdgeIndexH == 1 || xMovement > 0.0) collisionComponent.right = true
-            if (hitEdgeIndexH == 3 || xMovement < 0.0) collisionComponent.left = true
+            if (hitEdgeIndexH == 3 || xMovement > 0.0) collisionComponent.right = true
+            if (hitEdgeIndexH == 1 || xMovement < 0.0) collisionComponent.left = true
+            collisionComponent.isInFrontOfWall = collisionComponent.left || collisionComponent.right
 
             when (motionComponent.surfaceReactionX) {
                 Motion.GROUND_WALKING -> motionComponent.velocityX = 0.0
@@ -394,7 +392,7 @@ class CollisionHandler(
                     // Lift/adjust entity Y position directly to the slope surface height based on selected foot corner
                     positionComponent.y = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
 
-                    collisionComponent.slopeSpeedFactor = if (isRunningUp) 0.85 else if (isRunningDown) 1.15 else 1.0
+                    collisionComponent.slopeSpeedFactor = if (isRunningUp) 0.8 else if (isRunningDown) 1.2 else 1.0
                 } else if (hitCollisionIndexV == 1) {
                     collisionComponent.isInSlopeTile = false
                     collisionComponent.slopeValue = NO_COLLISION_SLOPE

@@ -29,6 +29,7 @@ class Collision private constructor(
     var left: Boolean = false,
     var isCollidingAbove: Boolean = false,
     var isGrounded: Boolean = false,
+    var isInFrontOfWall: Boolean = false,
 
     var slopeValue: Double = NO_COLLISION_SLOPE,
     var isInSlopeTile: Boolean = false,
@@ -61,6 +62,7 @@ class Collision private constructor(
         left = from.left
         isCollidingAbove = from.isCollidingAbove
         isGrounded = from.isGrounded
+        isInFrontOfWall = from.isInFrontOfWall
 
         slopeValue = from.slopeValue
         isInSlopeTile = from.isInSlopeTile
@@ -82,6 +84,7 @@ class Collision private constructor(
         left = false
         isCollidingAbove = false
         isGrounded = false
+        isInFrontOfWall = false
 
         slopeValue = NO_COLLISION_SLOPE
         isInSlopeTile = false
@@ -132,10 +135,6 @@ class Collision private constructor(
     override fun free() {
         cleanup()
         pool.free(this)
-    }
-
-    fun isInFrontOfWall(): Boolean {
-        return right || left
     }
 
     fun hasCollision(): Boolean {
