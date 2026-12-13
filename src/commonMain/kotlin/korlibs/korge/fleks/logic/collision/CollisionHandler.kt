@@ -7,6 +7,7 @@ import korlibs.korge.fleks.components.Motion
 import korlibs.korge.fleks.components.Position
 import korlibs.korge.fleks.utils.CollisionUtils.debugSaveGridCell
 import korlibs.korge.fleks.utils.CollisionUtils.debugSaveRatioPointX
+import korlibs.korge.fleks.utils.CollisionUtils.debugSaveRatioPointY
 import korlibs.math.toIntCeil
 import korlibs.math.toIntFloor
 import kotlin.math.abs
@@ -37,10 +38,10 @@ class CollisionHandler(
     private val gridSize: Double = worldMapData.tileSize.toDouble()
 
     /**
-     * Checks if a candidate tile cell ver index (cy) is a wall relative to the entity's foot level (footCy).
-     * A cell is a wall if it is above foot level (cy < footCy).
+     * Checks if a candidate tile cell (cy) is a wall relative to the entity's foot position (yPosInitialBottom).
+     * A cell is a wall if its top boundary (cy * gridSize) is strictly above the entity's foot level.
      */
-    private fun isWallCell(cy: Int, footCy: Int): Boolean = cy < footCy
+    private fun isWallCell(cy: Int, yPosInitialBottom: Double): Boolean = (cy * gridSize) < yPosInitialBottom - 0.001
 
     /**
      * Constructs a 4-vertex quad polygon in world coordinates for a given tile cell.
@@ -204,7 +205,7 @@ class CollisionHandler(
 
         val corners = rawCorners.distinct()
 
-        debugShapesComponent?.let { corners.forEach { point -> debugSaveRatioPointX(it, point.x, point.y) }}
+//        debugShapesComponent?.let { corners.forEach { point -> debugSaveRatioPointY(it, point.x, point.y) }}
 
 
         var minTX = 1.0
@@ -217,8 +218,6 @@ class CollisionHandler(
         var hitCollisionIndexV = 0
         var hitCxV = 0
         var hitCyV = 0
-
-        val footCy = (yPosInitialBottom / gridSize).toIntFloor()
 
         // Step 1 & 3: Iterate over candidate cells and check ray segment vs quad edge intersections
         worldMapData.processCollision(left, right, top, bottom) { cellX, cellY ->
@@ -279,7 +278,7 @@ class CollisionHandler(
                     }
                 }
 
-                val isWall = isWallCell(cy, footCy)
+                val isWall = isWallCell(cy, yPosInitialBottom)
 
                 val quad = getTileQuadPolygon(cx, cy, collisionIndex)
                 val quadEdges = arrayOf(
@@ -295,12 +294,22 @@ class CollisionHandler(
                     val s2x = corner.x + xMovement
                     val s2y = corner.y + yMovement
 
+                    debugShapesComponent?.let { debugSaveRatioPointY(it, s1x, s1y) }
+                    debugShapesComponent?.let { debugSaveRatioPointX(it, s2x, s2y) }
+
                     for (edgeIdx in quadEdges.indices) {
                         val isVertEdge = (edgeIdx == 0 || edgeIdx == 2)
                         val isHorizEdge = (edgeIdx == 1 || edgeIdx == 3)
 
+                        // Skip vertical side edges (Edge 1 & 3) for slope tiles (slopes are ground ramps, not walls)
+                        if (isHorizEdge && collisionIndex != 1) continue
+
                         // Skip vertical side edges (Edge 1 & 3) if the cell is not a wall
                         if (isHorizEdge && !isWall) continue
+
+                        // Skip vertical side edges (Edge 1 & 3) if probe point is stepping onto top surface of platform
+                        val maxStepUp = if (collisionComponent.isInSlopeTile) 3.5 else 0.0
+                        if (isHorizEdge && s1y <= cy * gridSize + maxStepUp) continue
 
                         // Skip floor edge (Edge 0) when moving UP (jumping) or if probe point is not on bottom edge (feet)
                         if (edgeIdx == 0 && (yMovement < 0.0 || corner.y < yPosInitialBottom - 1.0)) continue
