@@ -263,9 +263,11 @@ class CollisionHandler(
                                 }
                             }
                         } else if (worldMapData.getCollisionIndex(cx, cy - 1) == 0) {
-                            // Solid tile top surface proximity check (only for open floor tiles with air above, not solid filler under slopes)
+                            // Solid tile top surface proximity check (only for open floor tiles with air above, not solid filler under slopes).
+                            // Extended submerge margin (+4.0) is only allowed when coming off a slope tile; airborne jumps use +1.0 to prevent wall tunneling.
                             val solidGroundY = cy * gridSize
-                            if (footYMoved >= solidGroundY - 4.0 && footYMoved <= solidGroundY + 4.0) {
+                            val maxSubmerge = if (collisionComponent.isInSlopeTile) 4.0 else 0.0
+                            if (footYMoved >= solidGroundY - 4.0 && footYMoved <= solidGroundY + maxSubmerge) {
                                 hitVertical = true
                                 hitEdgeIndexV = 0
                                 hitCollisionIndexV = 1
@@ -300,11 +302,11 @@ class CollisionHandler(
                         // Skip vertical side edges (Edge 1 & 3) if the cell is not a wall
                         if (isHorizEdge && !isWall) continue
 
-                        // Skip floor edge (Edge 0) when moving UP (jumping)
-                        if (edgeIdx == 0 && yMovement < 0.0) continue
+                        // Skip floor edge (Edge 0) when moving UP (jumping) or if probe point is not on bottom edge (feet)
+                        if (edgeIdx == 0 && (yMovement < 0.0 || corner.y < yPosInitialBottom - 1.0)) continue
 
-                        // Skip ceiling edge (Edge 2) when moving DOWN (falling)
-                        if (edgeIdx == 2 && yMovement > 0.0) continue
+                        // Skip ceiling edge (Edge 2) when moving DOWN (falling) or if probe point is not on top edge (head)
+                        if (edgeIdx == 2 && (yMovement > 0.0 || corner.y > yPosInitialTop + 1.0)) continue
 
                         val (e1, e2) = quadEdges[edgeIdx]
                         val t = segmentIntersection(s1x, s1y, s2x, s2y, e1.x, e1.y, e2.x, e2.y)
