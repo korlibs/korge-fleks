@@ -40,49 +40,6 @@ class CollisionMoveSystemTest {
             gridSize: Double,
         ): Double = calculateRatio(movement, posInitialLeadingEdge, posMovedLeadingEdge, gridSize)
 
-        fun testProbeCollisionHorizontally(
-            yPosTop: Double,
-            yPosBottom: Double,
-            xPosMovedLeadingEdge: Double,
-            verticalSteps: Int,
-            slopeValue: Double = 0.0,
-            debugShapesComponent: DebugCollisionShapes? = null,
-        ): Boolean = collisionHandler.probeCollisionHorizontally(
-            yPosTop, yPosBottom, xPosMovedLeadingEdge, verticalSteps, slopeValue, debugShapesComponent
-        )
-
-        fun testProbeCollisionVertically(
-            xPosMovedLeft: Double,
-            xPosMovedRight: Double,
-            yPosMovedLeadingEdge: Double,
-            horizontalSteps: Int,
-            debugShapesComponent: DebugCollisionShapes? = null,
-        ): Boolean = collisionHandler.probeCollisionVertically(
-            xPosMovedLeft, xPosMovedRight, yPosMovedLeadingEdge, horizontalSteps, debugShapesComponent
-        )
-
-        fun testResolveCollisionHorizontally(
-            xMovement: Double,
-            xPosMovedLeadingEdge: Double,
-            positionComponent: Position,
-            motionComponent: korlibs.korge.fleks.components.Motion,
-            collisionComponent: korlibs.korge.fleks.components.Collision,
-            gridSize: Double,
-        ) = collisionResolver.resolveCollisionHorizontally(
-            xMovement, xPosMovedLeadingEdge, positionComponent, motionComponent, collisionComponent, gridSize
-        )
-
-        fun testResolveCollisionVertically(
-            yMovement: Double,
-            yPosMovedLeadingEdge: Double,
-            positionComponent: Position,
-            motionComponent: korlibs.korge.fleks.components.Motion,
-            collisionComponent: korlibs.korge.fleks.components.Collision,
-            gridSize: Double,
-        ) = collisionResolver.resolveCollisionVertically(
-            yMovement, yPosMovedLeadingEdge, positionComponent, motionComponent, collisionComponent, gridSize
-        )
-
         fun testCheckPlayfieldBoundaries(positionComponent: Position) =
             checkPlayfieldBoundaries(positionComponent)
 
@@ -279,6 +236,13 @@ class CollisionMoveSystemTest {
             gridSize = 16.0,
         )
         assertEquals(11, stepsLargeSlightlyOver, "160.001px movement on 16px grid should round up to 11 steps")
+
+        val stepsVeryHigh = collisionMoveSystem.testGetCollisionSteps(
+            horizontalMovement = 1632.0,
+            verticalMovement = 0.0,
+            gridSize = 16.0,
+        )
+        assertEquals(100, stepsVeryHigh, "Movements resulting in >100 steps should be clamped to 100")
     }
 
     // -------------------------------------------------------------------------
@@ -376,195 +340,6 @@ class CollisionMoveSystemTest {
             gridSize = 16.0,
         )
         assertEquals(0.0, ratio, "Zero movement should produce 0 ratio")
-    }
-
-    // -------------------------------------------------------------------------
-    // Tests for probeCollisionHorizontally() & probeCollisionVertically()
-    // -------------------------------------------------------------------------
-
-    @Test
-    fun testProbeCollisionHorizontallyZeroMovementReturnsFalse() {
-        val result = collisionMoveSystem.testProbeCollisionHorizontally(
-            yPosTop = 100.0,
-            yPosBottom = 129.0,
-            xPosMovedLeadingEdge = 50.0,
-            verticalSteps = 2,
-        )
-        assertFalse(result, "probeCollisionHorizontally should return false when xMovement is zero")
-    }
-
-    @Test
-    fun testProbeCollisionVerticallyZeroMovementReturnsFalse() {
-        val result = collisionMoveSystem.testProbeCollisionVertically(
-            xPosMovedLeft = 100.0,
-            xPosMovedRight = 117.0,
-            yPosMovedLeadingEdge = 2785.0,
-            horizontalSteps = 1,
-        )
-        assertFalse(result, "probeCollisionVertically should return false when yMovement is zero")
-    }
-
-    // -------------------------------------------------------------------------
-    // Tests for resolveCollisionHorizontally()
-    // -------------------------------------------------------------------------
-
-    @Test
-    fun testResolveCollisionHorizontallyMovingRight() {
-        val pos = staticPositionComponent { x = 30.0; y = 100.0 }
-        val motion = staticMotionComponent { velocityX = 100.0; velocityY = 50.0; surfaceReactionY = GROUND_WALKING }
-        val collision = staticCollisionComponent {
-            rect = CollisionRect(-8, -28, 17.0, 29.0)
-        }
-
-        collisionMoveSystem.testResolveCollisionHorizontally(
-            xMovement = 10.0,
-            xPosMovedLeadingEdge = 49.0, // cell 3 starts at 48px
-            positionComponent = pos,
-            motionComponent = motion,
-            collisionComponent = collision,
-            gridSize = 16.0,
-        )
-
-        assertEquals(0.0, motion.velocityX, "velocityX should be zeroed out on horizontal collision")
-        assertEquals(50.0, motion.velocityY, "velocityY should remain unchanged when surfaceReactionY is GROUND_WALKING")
-        assertTrue(collision.right, "collision.right should be set to true")
-        assertEquals(38.99, pos.x, 0.001, "Position X should snap left of cell 3")
-    }
-
-    @Test
-    fun testResolveCollisionHorizontallyExplosionSlidingDampensVelocity() {
-        val pos = staticPositionComponent { x = 30.0; y = 100.0 }
-        val motion = staticMotionComponent { velocityX = 100.0; velocityY = 50.0; surfaceReactionX = EXPLOSION_SLIDING }
-        val collision = staticCollisionComponent {
-            rect = CollisionRect(-8, -28, 17.0, 29.0)
-        }
-
-        collisionMoveSystem.testResolveCollisionHorizontally(
-            xMovement = 10.0,
-            xPosMovedLeadingEdge = 49.0,
-            positionComponent = pos,
-            motionComponent = motion,
-            collisionComponent = collision,
-            gridSize = 16.0,
-        )
-
-        assertEquals(7.0, motion.velocityX, 0.001, "velocityX should be multiplied by 0.07 for EXPLOSION_SLIDING")
-        assertEquals(5.0, motion.velocityY, 0.001, "velocityY should be multiplied by 0.1 for EXPLOSION_SLIDING")
-    }
-
-    @Test
-    fun testResolveCollisionHorizontallyBounceInvertsVelocity() {
-        val pos = staticPositionComponent { x = 30.0; y = 100.0 }
-        val motion = staticMotionComponent { velocityX = 100.0; velocityY = 50.0; surfaceReactionX = BOUNCE }
-        val collision = staticCollisionComponent {
-            rect = CollisionRect(-8, -28, 17.0, 29.0)
-        }
-
-        collisionMoveSystem.testResolveCollisionHorizontally(
-            xMovement = 10.0,
-            xPosMovedLeadingEdge = 49.0,
-            positionComponent = pos,
-            motionComponent = motion,
-            collisionComponent = collision,
-            gridSize = 16.0,
-        )
-
-        assertEquals(-100.0, motion.velocityX, 0.001, "velocityX should be inverted (-100) for BOUNCE")
-        assertEquals(50.0, motion.velocityY, 0.001, "velocityY should remain unchanged for BOUNCE")
-    }
-
-    @Test
-    fun testResolveCollisionHorizontallyMovingLeft() {
-        val pos = staticPositionComponent { x = 50.0; y = 100.0 }
-        val motion = staticMotionComponent { velocityX = -100.0; velocityY = 0.0 }
-        val collision = staticCollisionComponent {
-            rect = CollisionRect(-8, -28, 17.0, 29.0)
-        }
-
-        collisionMoveSystem.testResolveCollisionHorizontally(
-            xMovement = -10.0,
-            xPosMovedLeadingEdge = 31.0, // cell 1
-            positionComponent = pos,
-            motionComponent = motion,
-            collisionComponent = collision,
-            gridSize = 16.0,
-        )
-
-        assertEquals(0.0, motion.velocityX)
-        assertEquals(0.0, motion.velocityY)
-        assertTrue(collision.left, "collision.left should be set to true")
-        assertEquals(40.01, pos.x, 0.001, "Position X should snap right of cell 1")
-    }
-
-    // -------------------------------------------------------------------------
-    // Tests for resolveCollisionVertically()
-    // -------------------------------------------------------------------------
-
-    @Test
-    fun testResolveCollisionVerticallyMovingDown() {
-        val pos = staticPositionComponent { x = 100.0; y = 2771.0 }
-        val motion = staticMotionComponent { velocityX = 0.0; velocityY = 100.0 }
-        val collision = staticCollisionComponent {
-            rect = CollisionRect(-8, -28, 17.0, 29.0)
-        }
-
-        collisionMoveSystem.testResolveCollisionVertically(
-            yMovement = 10.0,
-            yPosMovedLeadingEdge = 2785.0, // cell 174
-            positionComponent = pos,
-            motionComponent = motion,
-            collisionComponent = collision,
-            gridSize = 16.0,
-        )
-
-        assertEquals(0.0, motion.velocityX)
-        assertEquals(0.0, motion.velocityY)
-        assertTrue(collision.isGrounded, "collision.isGrounded should be set to true")
-        assertEquals(2782.99, pos.y, 0.001, "Position Y should snap on top of ground cell 174")
-    }
-
-    @Test
-    fun testResolveCollisionVerticallyZeroFrictionStopsHorizontalMotion() {
-        val pos = staticPositionComponent { x = 100.0; y = 2771.0 }
-        val motion = staticMotionComponent { velocityX = 50.0; velocityY = 100.0; surfaceReactionX = GROUND_WALKING }
-        val collision = staticCollisionComponent {
-            rect = CollisionRect(-8, -28, 17.0, 29.0)
-        }
-
-        collisionMoveSystem.testResolveCollisionVertically(
-            yMovement = 10.0,
-            yPosMovedLeadingEdge = 2785.0,
-            positionComponent = pos,
-            motionComponent = motion,
-            collisionComponent = collision,
-            gridSize = 16.0,
-        )
-
-        assertEquals(0.0, motion.velocityY, "velocityY should be zeroed out")
-        assertEquals(50.0, motion.velocityX, "velocityX should be retained when surfaceReactionX is GROUND_WALKING")
-    }
-
-    @Test
-    fun testResolveCollisionVerticallyMovingUp() {
-        val pos = staticPositionComponent { x = 100.0; y = 100.0 }
-        val motion = staticMotionComponent { velocityX = 0.0; velocityY = -100.0 }
-        val collision = staticCollisionComponent {
-            rect = CollisionRect(-8, -28, 17.0, 29.0)
-        }
-
-        collisionMoveSystem.testResolveCollisionVertically(
-            yMovement = -10.0,
-            yPosMovedLeadingEdge = 40.0, // cell 2
-            positionComponent = pos,
-            motionComponent = motion,
-            collisionComponent = collision,
-            gridSize = 16.0,
-        )
-
-        assertEquals(0.0, motion.velocityX)
-        assertEquals(0.0, motion.velocityY)
-        assertTrue(collision.isCollidingAbove, "collision.isCollidingAbove should be set to true")
-        assertEquals(76.01, pos.y, 0.001, "Position Y should snap below ceiling cell 2")
     }
 
     // -------------------------------------------------------------------------

@@ -125,28 +125,13 @@ class DebugRenderSystem(
                         // Draw collision bounds
                         batch.drawVector(Colors.LIGHTBLUE) {
                             rect(
-                                x = position.x + collisionComponent.rect.x.toDouble(),
-                                y = position.y + collisionComponent.rect.y.toDouble(),
+                                x = position.x + position.offsetX + collisionComponent.rect.x.toDouble(),
+                                y = position.y + position.offsetY + collisionComponent.rect.y.toDouble(),
                                 width = collisionComponent.rect.width,
                                 height = collisionComponent.rect.height
                             )
                         }
                     }
-
-//                    if (entity has DebugInfoTag.COLLISION_CELL_AND_RATIO_POINTS && entity has DebugCollisionShapesComponent) {
-//                        val debugCollisionShapesComponent = entity[DebugCollisionShapesComponent]
-//
-//                        // vertical active collision edges of collision cell
-//                        positionOnScreen.x = debugCollisionShapesComponent.vx
-//                        positionOnScreen.y = debugCollisionShapesComponent.vyt  // top of cell edge
-//                        positionOnScreen.convertToScreenCoordinates(cameraPosition)
-//                        drawPoint(batch, positionOnScreen.x, positionOnScreen.y, Colors.RED)
-//                        positionOnScreen.x = debugCollisionShapesComponent.vx
-//                        positionOnScreen.y = debugCollisionShapesComponent.vyb  // bottom of cell edge
-//                        positionOnScreen.convertToScreenCoordinates(cameraPosition)
-//                        drawPoint(batch, positionOnScreen.x, positionOnScreen.y, Colors.RED)
-//
-//                    }
 
                     if (entity has DebugInfoTag.COLLISION_CELL_AND_RATIO_POINTS && entity has DebugCollisionShapesComponent) {
                         val debugCollisionShapesComponent = entity[DebugCollisionShapesComponent]

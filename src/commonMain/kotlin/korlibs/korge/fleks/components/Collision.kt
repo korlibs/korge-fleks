@@ -29,8 +29,11 @@ class Collision private constructor(
     var left: Boolean = false,
     var isCollidingAbove: Boolean = false,
     var isGrounded: Boolean = false,
+    var isInFrontOfWall: Boolean = false,
 
     var slopeValue: Double = NO_COLLISION_SLOPE,
+    var isInSlopeTile: Boolean = false,
+    var slopeSpeedFactor: Double = 1.0,
     var jumpEnergy: Double = 0.0,  // Used to store the maximum jump velocity of the player which is then decreased over time
 
     // Collision rectangle which contains size and anchor point to the pivot point of the entity
@@ -59,8 +62,11 @@ class Collision private constructor(
         left = from.left
         isCollidingAbove = from.isCollidingAbove
         isGrounded = from.isGrounded
+        isInFrontOfWall = from.isInFrontOfWall
 
         slopeValue = from.slopeValue
+        isInSlopeTile = from.isInSlopeTile
+        slopeSpeedFactor = from.slopeSpeedFactor
         jumpEnergy = from.jumpEnergy
 
         // Collision rectangle data
@@ -78,8 +84,11 @@ class Collision private constructor(
         left = false
         isCollidingAbove = false
         isGrounded = false
+        isInFrontOfWall = false
 
         slopeValue = NO_COLLISION_SLOPE
+        isInSlopeTile = false
+        slopeSpeedFactor = 1.0
         jumpEnergy = 0.0
 
         // Collision rectangle data
@@ -126,10 +135,6 @@ class Collision private constructor(
     override fun free() {
         cleanup()
         pool.free(this)
-    }
-
-    fun isInFrontOfWall(): Boolean {
-        return right || left
     }
 
     fun hasCollision(): Boolean {

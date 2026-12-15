@@ -1,0 +1,222 @@
+package korlibs.korge.fleks.logic.collision
+
+import korlibs.image.bitmap.Bitmap32
+import korlibs.image.bitmap.slice
+import korlibs.korge.fleks.assets.AssetStore
+import korlibs.korge.fleks.assets.data.gameObject.CollisionRect
+import korlibs.korge.fleks.components.Collision.Companion.staticCollisionComponent
+import korlibs.korge.fleks.components.Motion.Companion.GROUND_WALKING
+import korlibs.korge.fleks.components.Motion.Companion.staticMotionComponent
+import korlibs.korge.fleks.components.Position.Companion.staticPositionComponent
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class CollisionHandlerTest {
+
+    private lateinit var assetStore: AssetStore
+    private lateinit var handler: CollisionHandler
+
+    @BeforeTest
+    fun setUp() {
+        assetStore = AssetStore()
+        assetStore.worldMapData.init(
+            worldWidth = 512.0,
+            worldHeight = 512.0,
+            gridVaniaWidth = 4,
+            gridVaniaHeight = 4,
+            chunkWidth = 16,
+            chunkHeight = 16,
+            tileSize = 16,
+            collisionTiles = emptyList(),
+            collisionShapesBitmapSlice = Bitmap32(1, 1).slice()
+        )
+        handler = CollisionHandler(assetStore.worldMapData)
+    }
+
+    @Test
+    fun testIsWallCell() {
+        // gridSize = 16.0
+        // cy = 9 (top boundary = 144.0). yPosInitialBottom = 160.0 -> 144.0 < 159.999 -> true
+        assertTrue(handler.isWallCell(9, 160.0), "Tile row 9 top (144) is above foot level (160), so it is a wall")
+
+        // cy = 10 (top boundary = 160.0). yPosInitialBottom = 160.0 -> 160.0 < 159.999 -> false
+        assertFalse(handler.isWallCell(10, 160.0), "Tile row 10 top (160) is at/below foot level (160), so it is not a wall")
+    }
+
+    @Test
+    fun testGetTileQuadPolygonSolidTile() {
+        val quad = handler.getTileQuadPolygon(1, 1, 1) // Solid 16x16 tile at (1,1) -> (16,16) to (32,32)
+        assertEquals(Point2D(16.0, 16.0), quad.p0, "Top-Left vertex")
+        assertEquals(Point2D(32.0, 16.0), quad.p1, "Top-Right vertex")
+        assertEquals(Point2D(32.0, 32.0), quad.p2, "Bottom-Right vertex")
+        assertEquals(Point2D(16.0, 32.0), quad.p3, "Bottom-Left vertex")
+    }
+
+    @Test
+    fun testSegmentIntersection() {
+        // Parallel segments -> null
+        assertNull(
+            handler.segmentIntersection(0.0, 0.0, 10.0, 0.0, 0.0, 5.0, 10.0, 5.0),
+            "Parallel segments should not intersect"
+        )
+
+        // Intersecting perpendicular segments at mid (5,5)
+        val t = handler.segmentIntersection(5.0, 0.0, 5.0, 10.0, 0.0, 5.0, 10.0, 5.0)
+        assertNotNull(t, "Perpendicular intersecting segments should return fraction t")
+        assertEquals(0.5, t, 0.001, "Intersection parameter t should be 0.5")
+
+        // Non-overlapping perpendicular segments -> null
+        assertNull(
+            handler.segmentIntersection(5.0, 0.0, 5.0, 3.0, 0.0, 5.0, 10.0, 5.0),
+            "Non-overlapping segments should return null"
+        )
+    }
+
+    @Test
+    fun testAddPointsAlongEdge() {
+        val pointsShort = mutableListOf<Point2D>()
+        handler.addPointsAlongEdge(pointsShort, 0.0, 0.0, 10.0, 0.0, 16.0)
+        assertEquals(2, pointsShort.size, "Distance <= maxSpacing should add 2 endpoints")
+        assertEquals(Point2D(0.0, 0.0), pointsShort[0])
+        assertEquals(Point2D(10.0, 0.0), pointsShort[1])
+
+        val pointsLong = mutableListOf<Point2D>()
+        handler.addPointsAlongEdge(pointsLong, 0.0, 0.0, 32.0, 0.0, 16.0)
+        assertEquals(3, pointsLong.size, "Distance 32.0 with maxSpacing 16.0 should produce 3 points")
+        assertEquals(Point2D(0.0, 0.0), pointsLong[0])
+        assertEquals(Point2D(16.0, 0.0), pointsLong[1])
+        assertEquals(Point2D(32.0, 0.0), pointsLong[2])
+    }
+
+    @Test
+    fun testGenerateProbePoints() {
+        val points = handler.generateProbePoints(
+            xPosInitialLeft = 10.0,
+            xPosInitialRight = 26.0,
+            yPosInitialTop = 10.0,
+            yPosInitialBottom = 26.0,
+            xMovement = 2.0,
+            yMovement = 2.0
+        )
+
+        assertTrue(points.isNotEmpty(), "Probe points should not be empty")
+        // Check leading right edge points (26.0, 10.0) and (26.0, 26.0) are present
+        assertTrue(points.contains(Point2D(26.0, 10.0)), "Should contain top leading right corner")
+        assertTrue(points.contains(Point2D(26.0, 26.0)), "Should contain bottom leading right corner")
+    }
+
+    @Test
+    fun testShouldSkipEdge() {
+        // Floor edge (Edge 0) when moving UP (yMovement < 0) -> true (skip)
+        assertTrue(
+            handler.shouldSkipEdge(
+                cx = 1, cy = 1, edgeIdx = 0, collisionIndex = 1, isWall = false,
+                s1y = 20.0, cornerY = 20.0, yPosInitialTop = 10.0, yPosInitialBottom = 20.0,
+                yMovement = -2.0, isInSlopeTile = false
+            ),
+            "Floor edge 0 should be skipped when moving UP"
+        )
+
+        // Ceiling edge (Edge 2) when moving DOWN (yMovement > 0) -> true (skip)
+        assertTrue(
+            handler.shouldSkipEdge(
+                cx = 1, cy = 1, edgeIdx = 2, collisionIndex = 1, isWall = false,
+                s1y = 10.0, cornerY = 10.0, yPosInitialTop = 10.0, yPosInitialBottom = 20.0,
+                yMovement = 2.0, isInSlopeTile = false
+            ),
+            "Ceiling edge 2 should be skipped when moving DOWN"
+        )
+
+        // Floor edge (Edge 0) for foot corner moving DOWN -> false (do not skip)
+        assertFalse(
+            handler.shouldSkipEdge(
+                cx = 1, cy = 1, edgeIdx = 0, collisionIndex = 1, isWall = false,
+                s1y = 20.0, cornerY = 20.0, yPosInitialTop = 10.0, yPosInitialBottom = 20.0,
+                yMovement = 2.0, isInSlopeTile = false
+            ),
+            "Floor edge 0 should NOT be skipped for foot corner moving DOWN"
+        )
+    }
+
+    @Test
+    fun testShouldSkipEdgeMiddleWallTileNotSkipped() {
+        // Middle wall tile (cy = 8, top = 128) on a 3-tile high wall:
+        // Head is at s1y = 131.0, feet are at 160.0.
+        // Even though s1y (131.0) is near cy * 16 (128.0 + 3.5 = 131.5), cy * 16 (128.0) is NOT near feet (160.0),
+        // so vertical side edge (Edge 3) MUST NOT be skipped!
+        assertFalse(
+            handler.shouldSkipEdge(
+                cx = 1, cy = 8, edgeIdx = 3, collisionIndex = 1, isWall = true,
+                s1y = 131.0, cornerY = 131.0, yPosInitialTop = 131.0, yPosInitialBottom = 160.0,
+                yMovement = -1.0, isInSlopeTile = false
+            ),
+            "Middle wall tile side edge (Edge 3) must NOT be skipped for a probe point near head level"
+        )
+    }
+
+    @Test
+    fun testApplyHorizontalResolution() {
+        val pos = staticPositionComponent { x = 100.0; y = 100.0 }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING }
+        val collision = staticCollisionComponent {}
+
+        handler.applyHorizontalResolution(
+            xMovement = 10.0,
+            minTX = 0.5,
+            hitEdgeIndexH = 3, // Hit left edge of wall on right
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision,
+            safetyMargin = 0.001
+        )
+
+        // pos.x should be 100.0 + 10.0 * (0.5 - 0.001) = 100.0 + 4.99 = 104.99
+        assertEquals(104.99, pos.x, 0.001, "Position X should be clamped by allowedFractionX")
+        assertTrue(collision.right, "Right collision flag should be set")
+        assertTrue(collision.isInFrontOfWall, "isInFrontOfWall flag should be set")
+        assertEquals(0.0, motion.velocityX, "velocityX should be zeroed for GROUND_WALKING")
+    }
+
+    @Test
+    fun testApplyVerticalResolutionSolidFloor() {
+        val pos = staticPositionComponent { x = 100.0; y = 140.0; offsetY = 0.0 }
+        val motion = staticMotionComponent { velocityY = 50.0; surfaceReactionY = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+        }
+
+        handler.applyVerticalResolution(
+            yMovement = 10.0,
+            xMovement = 0.0,
+            minTY = 0.5,
+            hitEdgeIndexV = 0, // Hit top edge of floor tile at row 10 (cy = 10, y = 160)
+            hitCollisionIndexV = 1,
+            hitCxV = 5,
+            hitCyV = 10,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision,
+            safetyMargin = 0.001
+        )
+
+        assertTrue(collision.isGrounded, "isGrounded should be true")
+        assertFalse(collision.isInSlopeTile, "isInSlopeTile should be false for solid tile")
+        assertEquals(160.0 - 16.0, pos.y, 0.001, "Position Y should snap directly to top of solid floor tile")
+        assertEquals(0.0, motion.velocityY, "velocityY should be zeroed for GROUND_WALKING")
+    }
+
+    @Test
+    fun testProbeAndResolveCollisionZeroMovement() {
+        val pos = staticPositionComponent { x = 10.0; y = 10.0 }
+        val motion = staticMotionComponent {}
+        val collision = staticCollisionComponent {}
+
+        val result = handler.probeAndResolveCollision(0.0, 0.0, pos, motion, collision)
+        assertFalse(result, "Zero movement should return false and not resolve")
+    }
+}
