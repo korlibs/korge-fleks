@@ -115,9 +115,9 @@ class CollisionHandlerTest {
         // Floor edge (Edge 0) when moving UP (yMovement < 0) -> true (skip)
         assertTrue(
             handler.shouldSkipEdge(
-                edgeIdx = 0, collisionIndex = 1, isWall = false,
+                cx = 1, cy = 1, edgeIdx = 0, collisionIndex = 1, isWall = false,
                 s1y = 20.0, cornerY = 20.0, yPosInitialTop = 10.0, yPosInitialBottom = 20.0,
-                cy = 1, yMovement = -2.0, isInSlopeTile = false
+                yMovement = -2.0, isInSlopeTile = false
             ),
             "Floor edge 0 should be skipped when moving UP"
         )
@@ -125,9 +125,9 @@ class CollisionHandlerTest {
         // Ceiling edge (Edge 2) when moving DOWN (yMovement > 0) -> true (skip)
         assertTrue(
             handler.shouldSkipEdge(
-                edgeIdx = 2, collisionIndex = 1, isWall = false,
+                cx = 1, cy = 1, edgeIdx = 2, collisionIndex = 1, isWall = false,
                 s1y = 10.0, cornerY = 10.0, yPosInitialTop = 10.0, yPosInitialBottom = 20.0,
-                cy = 1, yMovement = 2.0, isInSlopeTile = false
+                yMovement = 2.0, isInSlopeTile = false
             ),
             "Ceiling edge 2 should be skipped when moving DOWN"
         )
@@ -135,11 +135,27 @@ class CollisionHandlerTest {
         // Floor edge (Edge 0) for foot corner moving DOWN -> false (do not skip)
         assertFalse(
             handler.shouldSkipEdge(
-                edgeIdx = 0, collisionIndex = 1, isWall = false,
+                cx = 1, cy = 1, edgeIdx = 0, collisionIndex = 1, isWall = false,
                 s1y = 20.0, cornerY = 20.0, yPosInitialTop = 10.0, yPosInitialBottom = 20.0,
-                cy = 1, yMovement = 2.0, isInSlopeTile = false
+                yMovement = 2.0, isInSlopeTile = false
             ),
             "Floor edge 0 should NOT be skipped for foot corner moving DOWN"
+        )
+    }
+
+    @Test
+    fun testShouldSkipEdgeMiddleWallTileNotSkipped() {
+        // Middle wall tile (cy = 8, top = 128) on a 3-tile high wall:
+        // Head is at s1y = 131.0, feet are at 160.0.
+        // Even though s1y (131.0) is near cy * 16 (128.0 + 3.5 = 131.5), cy * 16 (128.0) is NOT near feet (160.0),
+        // so vertical side edge (Edge 3) MUST NOT be skipped!
+        assertFalse(
+            handler.shouldSkipEdge(
+                cx = 1, cy = 8, edgeIdx = 3, collisionIndex = 1, isWall = true,
+                s1y = 131.0, cornerY = 131.0, yPosInitialTop = 131.0, yPosInitialBottom = 160.0,
+                yMovement = -1.0, isInSlopeTile = false
+            ),
+            "Middle wall tile side edge (Edge 3) must NOT be skipped for a probe point near head level"
         )
     }
 

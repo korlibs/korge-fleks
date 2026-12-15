@@ -40,6 +40,33 @@ const val NO_COLLISION_SLOPE = 0.0
  *    - If an intersection is found, the object is moved directly in the 2D direction by the calculated
  *      factor (positionComponent.x += xMovement * allowedFraction,
  *      positionComponent.y += yMovement * allowedFraction).
+ */
+
+/**
+ * Helper 2D Point structure for quad polygon geometry.
+ */
+internal data class Point2D(val x: Double, val y: Double)
+
+/**
+ * 4-vertex polygon structure representing a level tile's collision shape.
+ */
+internal data class QuadPolygon(val p0: Point2D, val p1: Point2D, val p2: Point2D, val p3: Point2D)
+
+/**
+ * Result data class for ground proximity snap checks.
+ */
+internal data class GroundSnapResult(
+    val hitVertical: Boolean,
+    val hitEdgeIndexV: Int,
+    val hitCollisionIndexV: Int,
+    val hitCxV: Int,
+    val hitCyV: Int,
+    val minTY: Double
+)
+
+/**
+ * This class handles collision detection for the game. It probes horizontally and vertically for collision
+ * against static level geometry, including slopes.
  *
  * @property worldMapData The world map data containing level tile geometry and collision layout.
  */
@@ -47,28 +74,6 @@ class CollisionHandler(
     private val worldMapData: WorldMapData
 ) {
     internal val gridSize: Double = worldMapData.tileSize.toDouble()
-
-    /**
-     * Helper 2D Point structure for quad polygon geometry.
-     */
-    internal data class Point2D(val x: Double, val y: Double)
-
-    /**
-     * 4-vertex polygon structure representing a level tile's collision shape.
-     */
-    internal data class QuadPolygon(val p0: Point2D, val p1: Point2D, val p2: Point2D, val p3: Point2D)
-
-    /**
-     * Result data class for ground proximity snap checks.
-     */
-    internal data class GroundSnapResult(
-        val hitVertical: Boolean,
-        val hitEdgeIndexV: Int,
-        val hitCollisionIndexV: Int,
-        val hitCxV: Int,
-        val hitCyV: Int,
-        val minTY: Double
-    )
 
     /**
      * Checks if a candidate tile cell (cy) is a wall relative to the entity's foot position (yPosInitialBottom).
@@ -261,6 +266,8 @@ class CollisionHandler(
      * Determines whether a specific quad edge should be skipped during ray-segment intersection testing.
      */
     internal fun shouldSkipEdge(
+        cx: Int,
+        cy: Int,
         edgeIdx: Int,
         collisionIndex: Int,
         isWall: Boolean,
@@ -268,7 +275,6 @@ class CollisionHandler(
         cornerY: Double,
         yPosInitialTop: Double,
         yPosInitialBottom: Double,
-        cy: Int,
         yMovement: Double,
         isInSlopeTile: Boolean
     ): Boolean {
@@ -280,9 +286,11 @@ class CollisionHandler(
         // Skip vertical side edges (Edge 1 & 3) if the cell is not a wall
         if (isHorizEdge && !isWall) return true
 
-        // Skip vertical side edges (Edge 1 & 3) if probe point is stepping onto top surface of platform
+        // Skip vertical side edges (Edge 1 & 3) ONLY if probe point is at feet AND tile is an open platform top (air above) AND platform top is near foot level
         val maxStepUp = if (isInSlopeTile) 3.5 else 1.0
-        if (isHorizEdge && cornerY >= yPosInitialBottom - 1.0 && s1y <= cy * gridSize + maxStepUp) return true
+        val isTileOpenTop = worldMapData.getCollisionIndex(cx, cy - 1) == 0
+        val isNearFeetLevel = (cy * gridSize) >= yPosInitialBottom - maxStepUp
+        if (isHorizEdge && cornerY >= yPosInitialBottom - 1.0 && isTileOpenTop && isNearFeetLevel && s1y <= cy * gridSize + maxStepUp) return true
 
         // Skip floor edge (Edge 0) when moving UP (jumping) or if probe point is not on bottom edge (feet)
         if (edgeIdx == 0 && (yMovement < 0.0 || cornerY < yPosInitialBottom - 1.0)) return true
@@ -492,6 +500,8 @@ class CollisionHandler(
 
                     for (edgeIdx in quadEdges.indices) {
                         if (shouldSkipEdge(
+                                cx = cx,
+                                cy = cy,
                                 edgeIdx = edgeIdx,
                                 collisionIndex = collisionIndex,
                                 isWall = isWall,
@@ -499,7 +509,6 @@ class CollisionHandler(
                                 cornerY = corner.y,
                                 yPosInitialTop = yPosInitialTop,
                                 yPosInitialBottom = yPosInitialBottom,
-                                cy = cy,
                                 yMovement = yMovement,
                                 isInSlopeTile = collisionComponent.isInSlopeTile
                             )
