@@ -149,7 +149,7 @@ class WorldMapData {
     }
 
     /**
-     * Get slope value for collision tile at cell position.
+     * Get top slope value for collision tile at cell position.
      * Position cannot get negative.
      *
      * @param cx Horizontal position in positive x direction (in cell coordinates)
@@ -157,7 +157,7 @@ class WorldMapData {
      * @param xr Sub-pixel offset inside the cell (0.0 to tileSize)
      * @param callback The collision slope height value and damp value are returned at the probed position through the callback.
      */
-    fun getCollisionSlope(cx: Int, cy: Int, xr: Double, callback: (slopeValue: Double, dampingValue: Double) -> Unit) {
+    fun getCollisionSlopeTop(cx: Int, cy: Int, xr: Double, callback: (slopeValue: Double, dampingValue: Double) -> Unit) {
         val collisionIndex = getCollisionIndex(cx, cy)
         if (collisionIndex != 0) {
             callback(slopeFct(collisionIndex, xr), dampingFct(collisionIndex))
@@ -167,48 +167,38 @@ class WorldMapData {
     }
 
     /**
-     * Check collision at cell position.
+     * Get top slope value for collision tile at cell position.
      * Position cannot get negative.
      *
-     * @param cx Horizontal position in cell coordinates
-     * @param cy Vertical position in cell coordinates
-     *
-     * @return Returns true if position has a solid collision tile attached otherwise false.
+     * @param cx Horizontal position in positive x direction (in cell coordinates)
+     * @param cy Vertical position in positive y direction (in cell coordinates)
+     * @param xr Sub-pixel offset inside the cell (0.0 to tileSize)
+     * @return collision top slope height value at the probed position.
      */
-    fun hasCollision(cx: Int, cy: Int): Boolean = getCollisionIndex(cx, cy) == 1
+    fun getCollisionSlopeTop(cx: Int, cy: Int, xr: Double): Double {
+        val collisionIndex = getCollisionIndex(cx, cy)
+        if (collisionIndex != 0) {
+            return slopeFct(collisionIndex, xr)
+        }
+        return NO_COLLISION_SLOPE
+    }
 
     /**
-     * Check if a point at world coordinates (x, y) collides with static level geometry.
+     * Get bottom slope value for collision tile at cell position.
+     * Position cannot get negative.
      *
-     * For solid tiles (collisionIndex == 1), any point inside the tile cell collides.
-     * For slope tiles (collisionIndex 4, 5, etc.), a point collides if its Y-coordinate
-     * is on or below the sloped ground surface inside the cell.
-     *
-     * @param x Horizontal position in world coordinates (in pixels)
-     * @param y Vertical position in world coordinates (in pixels)
-     * @return True if the point intersects solid geometry or a slope tile surface; false otherwise.
+     * @param cx Horizontal position in positive x direction (in cell coordinates)
+     * @param cy Vertical position in positive y direction (in cell coordinates)
+     * @param xr Sub-pixel offset inside the cell (0.0 to tileSize)
+     * @return collision bottom slope height value at the probed position.
      */
-    fun hasCollisionAtPoint(x: Double, y: Double): Boolean {
-        if (x < 0.0 || y < 0.0) return false
-        val tileSizeDouble = tileSize.toDouble()
-        val cx = (x / tileSizeDouble).toIntFloor()
-        val cy = (y / tileSizeDouble).toIntFloor()
-
+    fun getCollisionSlopeBottom(cx: Int, cy: Int, xr: Double): Double {
         val collisionIndex = getCollisionIndex(cx, cy)
-        return when (collisionIndex) {
-            0 -> false // Empty tile
-            1 -> true  // Solid tile (full block)
-            else -> {
-                val xr = x % tileSizeDouble
-                val slopeValue = slopeFct(collisionIndex, xr)
-                if (slopeValue <= NO_COLLISION_SLOPE) {
-                    false
-                } else {
-                    val ySurface = (cy + 1) * tileSizeDouble - slopeValue
-                    y >= ySurface
-                }
-            }
+        if (collisionIndex != 0) {
+            // TODO: Fix slope calculation
+//            return slopeFct(collisionIndex, xr)
         }
+        return NO_COLLISION_SLOPE
     }
 
     /**

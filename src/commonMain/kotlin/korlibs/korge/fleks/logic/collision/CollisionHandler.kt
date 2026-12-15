@@ -103,13 +103,14 @@ class CollisionHandler(
             }
             else -> {
                 // Slope or custom 4-corner polygon tile shape
-                var slopeL = 0.0
-                var slopeR = 0.0
-                worldMapData.getCollisionSlope(cx, cy, 0.0) { s, _ -> slopeL = s }
-                worldMapData.getCollisionSlope(cx, cy, gridSize) { s, _ -> slopeR = s }
+                val slopeTL = worldMapData.getCollisionSlopeTop(cx, cy, 0.0)       // Top left
+                val slopeTR = worldMapData.getCollisionSlopeTop(cx, cy, gridSize)  // Top right
+                val slopeBL = worldMapData.getCollisionSlopeBottom(cx, cy, 0.0)       // Bottom left
+                val slopeBR = worldMapData.getCollisionSlopeBottom(cx, cy, gridSize)  // Bottom right
 
-                val yTL = cellY + gridSize - slopeL
-                val yTR = cellY + gridSize - slopeR
+
+                val yTL = cellY + gridSize - slopeTL
+                val yTR = cellY + gridSize - slopeTR
 
                 QuadPolygon(
                     p0 = Point2D(cellX, yTL),                          // Slope Top-Left
@@ -214,8 +215,8 @@ class CollisionHandler(
 
         var slopeL = 0.0
         var slopeR = 0.0
-        worldMapData.getCollisionSlope(cx, cy, 0.0) { s, _ -> slopeL = s }
-        worldMapData.getCollisionSlope(cx, cy, gridSize) { s, _ -> slopeR = s }
+        worldMapData.getCollisionSlopeTop(cx, cy, 0.0) { s, _ -> slopeL = s }
+        worldMapData.getCollisionSlopeTop(cx, cy, gridSize) { s, _ -> slopeR = s }
         val deltaSlope = slopeR - slopeL
 
         val footXMoved = if (deltaSlope > 0.0) xPosRightMoved else if (deltaSlope < 0.0) xPosLeftMoved else xPosLeftMoved + collisionComponent.rect.width * 0.5
@@ -228,7 +229,7 @@ class CollisionHandler(
             if (footXMoved >= cellLeft - 1.0 && footXMoved <= cellRight + 1.0) {
                 val xr = (footXMoved - cellLeft).coerceIn(0.0, gridSize)
                 var slopeVal = NO_COLLISION_SLOPE
-                worldMapData.getCollisionSlope(cx, cy, xr) { s, _ -> slopeVal = s }
+                worldMapData.getCollisionSlopeTop(cx, cy, xr) { s, _ -> slopeVal = s }
                 if (slopeVal > 0.0) {
                     val slopeGroundY = (cy + 1) * gridSize - slopeVal
                     if (footYMoved >= slopeGroundY - 2.0 && footYMoved <= (cy + 1) * gridSize + 2.0) {
@@ -324,7 +325,10 @@ class CollisionHandler(
 
         when (motionComponent.surfaceReactionX) {
             Motion.GROUND_WALKING -> motionComponent.velocityX = 0.0
-            Motion.EXPLOSION_SLIDING -> motionComponent.velocityX *= 0.07
+            Motion.EXPLOSION_SLIDING ->{
+                motionComponent.velocityY *= 0.07
+                motionComponent.velocityX *= 0.1
+            }
             Motion.BOUNCE -> motionComponent.velocityX *= -1.0
             Motion.DESTROY -> motionComponent.velocityX = 0.0
         }
@@ -356,8 +360,8 @@ class CollisionHandler(
 
                 var slopeL = 0.0
                 var slopeR = 0.0
-                worldMapData.getCollisionSlope(hitCxV, hitCyV, 0.0) { s, _ -> slopeL = s }
-                worldMapData.getCollisionSlope(hitCxV, hitCyV, gridSize) { s, _ -> slopeR = s }
+                worldMapData.getCollisionSlopeTop(hitCxV, hitCyV, 0.0) { s, _ -> slopeL = s }
+                worldMapData.getCollisionSlopeTop(hitCxV, hitCyV, gridSize) { s, _ -> slopeR = s }
                 val deltaSlope = slopeR - slopeL
 
                 val vx = motionComponent.velocityX
@@ -373,7 +377,7 @@ class CollisionHandler(
 
                 val xr = (footX - hitCxV * gridSize).coerceIn(0.0, gridSize)
                 var slopeVal = NO_COLLISION_SLOPE
-                worldMapData.getCollisionSlope(hitCxV, hitCyV, xr) { s, _ -> slopeVal = s }
+                worldMapData.getCollisionSlopeTop(hitCxV, hitCyV, xr) { s, _ -> slopeVal = s }
                 collisionComponent.slopeValue = slopeVal
 
                 // Lift/adjust entity Y position directly to the slope surface height based on selected foot corner
