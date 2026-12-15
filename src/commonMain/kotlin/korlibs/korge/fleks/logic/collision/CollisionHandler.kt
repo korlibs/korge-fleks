@@ -480,7 +480,12 @@ class CollisionHandler(
                     minTY = snapResult.minTY
                 }
 
+                val cellLeft = cx * gridSize
+                val cellRight = cellLeft + gridSize
+                val overlapsHorizontally = (cellRight > xPosInitialLeft + 0.001) && (cellLeft < xPosInitialRight - 0.001)
+
                 val isWall = isWallCell(cy, yPosInitialBottom)
+                val isCeiling = overlapsHorizontally && ((cy + 1) * gridSize <= yPosInitialTop + 1.0)
                 val quad = getTileQuadPolygon(cx, cy, collisionIndex)
                 val quadEdges = arrayOf(
                     Pair(quad.p0, quad.p1), // Edge 0: Top / Sloped edge
@@ -519,12 +524,13 @@ class CollisionHandler(
                         if (t != null) {
                             val isVertEdge = (edgeIdx == 0 || edgeIdx == 2)
                             val isHorizEdge = (edgeIdx == 1 || edgeIdx == 3)
+                            val isValidVertHit = (edgeIdx == 0 && !isWall) || (edgeIdx == 2 && isCeiling)
                             if (isHorizEdge && t < minTX) {
                                 minTX = t
                                 hitHorizontal = true
                                 hitEdgeIndexH = edgeIdx
                             }
-                            if (isVertEdge && t < minTY) {
+                            if (isVertEdge && isValidVertHit && t < minTY) {
                                 minTY = t
                                 hitVertical = true
                                 hitEdgeIndexV = edgeIdx
