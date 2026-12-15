@@ -224,9 +224,9 @@ class CollisionHandler(
         val cellLeft = cx * gridSize
         val cellRight = cellLeft + gridSize
 
-        if (footXMoved >= cellLeft - 1.0 && footXMoved <= cellRight + 1.0) {
-            val xr = (footXMoved - cellLeft).coerceIn(0.0, gridSize)
-            if (collisionIndex != 1) {
+        if (collisionIndex != 1) {
+            if (footXMoved >= cellLeft - 1.0 && footXMoved <= cellRight + 1.0) {
+                val xr = (footXMoved - cellLeft).coerceIn(0.0, gridSize)
                 var slopeVal = NO_COLLISION_SLOPE
                 worldMapData.getCollisionSlope(cx, cy, xr) { s, _ -> slopeVal = s }
                 if (slopeVal > 0.0) {
@@ -242,9 +242,12 @@ class CollisionHandler(
                         )
                     }
                 }
-            } else if (worldMapData.getCollisionIndex(cx, cy - 1) == 0) {
-                // Solid tile top surface proximity check (only for open floor tiles with air above, not solid filler under slopes).
-                // Extended submerge margin (+2.0) is only allowed when coming off a slope tile; airborne jumps use +0.0 to prevent wall tunneling.
+            }
+        } else if (worldMapData.getCollisionIndex(cx, cy - 1) == 0) {
+            // Solid tile top surface proximity check (only for open floor tiles with air above, not solid filler under slopes).
+            // Tile must be horizontally under the feet (overlapping feet span), not a side wall tile alongside the entity.
+            val isFootOverSolidCell = (xPosLeftMoved < cellRight - 1.0) && (xPosRightMoved > cellLeft + 1.0)
+            if (isFootOverSolidCell) {
                 val solidGroundY = cy * gridSize
                 val maxSubmerge = if (collisionComponent.isInSlopeTile) 2.0 else 0.0
                 if (footYMoved >= solidGroundY - 4.0 && footYMoved <= solidGroundY + maxSubmerge) {
@@ -292,8 +295,8 @@ class CollisionHandler(
         val isNearFeetLevel = (cy * gridSize) >= yPosInitialBottom - maxStepUp
         if (isHorizEdge && cornerY >= yPosInitialBottom - 1.0 && isTileOpenTop && isNearFeetLevel && s1y <= cy * gridSize + maxStepUp) return true
 
-        // Skip floor edge (Edge 0) when moving UP (jumping) or if probe point is not on bottom edge (feet)
-        if (edgeIdx == 0 && (yMovement < 0.0 || cornerY < yPosInitialBottom - 1.0)) return true
+        // Skip floor edge (Edge 0) when moving UP (jumping), if probe point is not on bottom edge (feet), or if tile above is not empty (internal wall seam)
+        if (edgeIdx == 0 && (yMovement < 0.0 || cornerY < yPosInitialBottom - 1.0 || worldMapData.getCollisionIndex(cx, cy - 1) != 0)) return true
 
         // Skip ceiling edge (Edge 2) when moving DOWN (falling) or if probe point is not on top edge (head)
         if (edgeIdx == 2 && (yMovement > 0.0 || cornerY > yPosInitialTop + 1.0)) return true
