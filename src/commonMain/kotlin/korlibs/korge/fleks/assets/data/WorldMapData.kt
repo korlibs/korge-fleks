@@ -237,6 +237,59 @@ class WorldMapData {
     }
 
     /**
+     * Checks if a point at world coordinates (x, y) collides with static level geometry.
+     *
+     * @param x Horizontal position in world coordinates (in pixels)
+     * @param y Vertical position in world coordinates (in pixels)
+     * @return True if the point intersects solid geometry or a slope surface; false otherwise.
+     */
+    fun hasCollisionAtPoint(x: Double, y: Double): Boolean {
+        if (x < 0.0 || y < 0.0) return false
+        val tileSizeDouble = tileSize.toDouble()
+        val cx = (x / tileSizeDouble).toIntFloor()
+        val cy = (y / tileSizeDouble).toIntFloor()
+
+        val collisionIndex = getCollisionIndex(cx, cy)
+        return when (collisionIndex) {
+            0 -> false // Empty tile
+            1 -> true  // Solid tile
+            else -> {  // Slope tile
+                val xr = (x - cx * tileSizeDouble).coerceIn(0.0, tileSizeDouble)
+                val slopeVal = slopeFct(collisionIndex, xr)
+                val ySurface = (cy + 1) * tileSizeDouble - slopeVal
+                y >= ySurface
+            }
+        }
+    }
+
+    /**
+     * Checks if a bounding box (left, top, right, bottom) collides with static level map geometry.
+     *
+     * @param left Left boundary in world coordinates
+     * @param right Right boundary in world coordinates
+     * @param top Top boundary in world coordinates
+     * @param bottom Bottom boundary in world coordinates
+     * @return True if any point or cell in the bounding box intersects level collision geometry.
+     */
+    fun hasCollisionInRect(left: Double, right: Double, top: Double, bottom: Double): Boolean {
+        var hit = false
+        processCollision(left, right, top, bottom) { cellX, cellY ->
+            val cx = (cellX / tileSize.toDouble()).toIntFloor()
+            val cy = (cellY / tileSize.toDouble()).toIntFloor()
+            val collisionIndex = getCollisionIndex(cx, cy)
+            if (collisionIndex == 1) {
+                hit = true
+            } else if (collisionIndex != 0) {
+                val midX = (left + right) * 0.5
+                if (hasCollisionAtPoint(midX, bottom) || hasCollisionAtPoint(left, bottom) || hasCollisionAtPoint(right, bottom)) {
+                    hit = true
+                }
+            }
+        }
+        return hit
+    }
+
+    /**
      * Iterate over all tiles within the given view port area and call the renderCall function for each tile.
      *
      * The view port area can overlap up to 4 level chunks, so we need to check in which chunks the view port corners are
