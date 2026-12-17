@@ -219,4 +219,55 @@ class CollisionHandlerTest {
         val result = handler.probeAndResolveCollision(0.0, 0.0, pos, motion, collision)
         assertFalse(result, "Zero movement should return false and not resolve")
     }
+
+    private fun setTileCollisionIndex(cx: Int, cy: Int, collisionIndex: Int) {
+        val chunkWidth = 16
+        val chunkHeight = 16
+        val tileMapData = MutableList(chunkWidth * chunkHeight) { mutableListOf<Int>() }
+        val tileIdx = (cx % chunkWidth) + (cy % chunkHeight) * chunkWidth
+        tileMapData[tileIdx].add(collisionIndex shl 20)
+
+        assetStore.worldMapData.chunkGridVania[0, 0] = 0
+        val chunkAssetInfo = korlibs.korge.fleks.assets.data.ChunkAssetInfo(
+            chunkX = 0,
+            chunkY = 0,
+            chunkTop = -1,
+            chunkBottom = -1,
+            chunkLeft = -1,
+            chunkRight = -1,
+            levelMaps = mapOf("default" to korlibs.korge.fleks.assets.data.ChunkAssetInfo.TileMapInfo(speedFactor = 1f, stackedTileMapData = tileMapData))
+        )
+        assetStore.worldMapData.chunkLookUpTable[0] = chunkAssetInfo
+    }
+
+    @Test
+    fun testSideWallCollisionWhenFallingBelowEdge() {
+        // Setup solid platform tile at (5, 10) -> x: [80..96], y: [160..176]
+        setTileCollisionIndex(cx = 5, cy = 10, collisionIndex = 1)
+
+        // Sprite is to the right of the platform at x = 98.0
+        // Feet are at y = 161.5 (1.5 pixels BELOW top of platform at 160.0)
+        // Sprite bounding box: width = 16, height = 16.
+        // Top = 145.5, Bottom = 161.5, Left = 98.0, Right = 114.0
+        val pos = staticPositionComponent { x = 98.0; y = 145.5 }
+        val motion = staticMotionComponent { velocityX = -50.0; surfaceReactionX = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+            isInSlopeTile = false
+        }
+
+        // Move LEFT by 4.0 pixels toward the platform side wall at x = 96.0
+        val collided = handler.probeAndResolveCollision(
+            xMovement = -4.0,
+            yMovement = 0.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Should collide horizontally against right edge of platform")
+        assertTrue(collision.left, "Left collision flag should be set")
+        // Pos.x should be stopped at the right wall edge (x = 96.0)
+        assertEquals(96.0, pos.x, 0.01, "Position X should be stopped at platform right edge x = 96.0")
+    }
 }
