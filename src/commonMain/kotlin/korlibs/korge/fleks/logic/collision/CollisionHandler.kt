@@ -288,13 +288,15 @@ class CollisionHandler(
         // Skip vertical side edges (Edge 1 & 3) if the cell is not a wall
         if (isHorizEdge && !isWall) return true
 
-        // Skip vertical side edges (Edge 1 & 3) ONLY if probe point is at feet AND tile is an open platform top (air above) OR a slope above AND platform top is near foot level
-        val maxStepUp = if (isInSlopeTile) 3.5 else 1.0
-        val tileAboveIndex = worldMapData.getCollisionIndex(cx, cy - 1)
-        val isTileOpenTop = tileAboveIndex == 0
-        val isTileSlopeAbove = tileAboveIndex != 0 && tileAboveIndex != 1
-        val isNearFeetLevel = (cy * gridSize) >= yPosInitialBottom - maxStepUp
-        if (isHorizEdge && cornerY >= yPosInitialBottom - 1.0 && (isTileOpenTop || isTileSlopeAbove) && isNearFeetLevel && s1y <= cy * gridSize + maxStepUp) return true
+        // Skip vertical side edges (Edge 1 & 3) ONLY when standing on a slope tile AND probe point is at feet AND tile is an open platform top (air above) OR a slope above AND platform top is near foot level
+        val maxStepUp = if (isInSlopeTile) 3.5 else 0.0
+        if (maxStepUp > 0.0) {
+            val tileAboveIndex = worldMapData.getCollisionIndex(cx, cy - 1)
+            val isTileOpenTop = tileAboveIndex == 0
+            val isTileSlopeAbove = tileAboveIndex != 0 && tileAboveIndex != 1
+            val isNearFeetLevel = (cy * gridSize) >= yPosInitialBottom - maxStepUp
+            if (isHorizEdge && cornerY >= yPosInitialBottom - 1.0 && (isTileOpenTop || isTileSlopeAbove) && isNearFeetLevel && s1y <= cy * gridSize + maxStepUp) return true
+        }
 
         // Skip floor edge (Edge 0) when moving UP (jumping), if probe point is not on bottom edge (feet), or if tile above is not empty (internal wall seam)
         if (edgeIdx == 0 && (yMovement < 0.0 || cornerY < yPosInitialBottom - 1.0 || worldMapData.getCollisionIndex(cx, cy - 1) != 0)) return true
