@@ -23,7 +23,6 @@ import korlibs.korge.fleks.systems.SpriteSystem
 import korlibs.korge.fleks.systems.addTweenEngineSystems
 import korlibs.korge.fleks.systems.collision.BehaviorAfterCollisionSystem
 import korlibs.korge.fleks.systems.collision.BehaviorSystem
-import korlibs.korge.fleks.systems.collision.BehaviorCollisionSystem
 import korlibs.korge.fleks.systems.collision.CollisionMoveSystem
 import korlibs.korge.view.Views
 

@@ -16,7 +16,7 @@ data class TestEntityBlueprint(
     override val name: String
 ) : EntityBlueprint {
     override fun World.entityConfigure(entity: Entity) : Entity {
-        return Entity(id = 8080, version = 0u)
+        return Entity(id = 8080)
     }
 
     init {
