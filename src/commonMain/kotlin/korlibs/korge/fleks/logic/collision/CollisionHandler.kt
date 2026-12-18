@@ -383,7 +383,15 @@ class CollisionHandler(
                 collisionComponent.slopeValue = slopeVal
 
                 // Lift/adjust entity Y position directly to the slope surface height based on selected foot corner
-                positionComponent.y = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
+                val targetSlopeY = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
+                positionComponent.y = targetSlopeY
+
+                checkCeilingCollisionOnSlope(
+                    targetSlopeY = targetSlopeY,
+                    positionComponent = positionComponent,
+                    motionComponent = motionComponent,
+                    collisionComponent = collisionComponent
+                )
 
                 collisionComponent.slopeSpeedFactor = if (isRunningUp) 0.8 else if (isRunningDown) 1.2 else 1.0
             } else if (hitCollisionIndexV == 1) {
@@ -572,6 +580,86 @@ class CollisionHandler(
             positionComponent.y += yMovement
         }
 
+        if (collisionComponent.isInSlopeTile) {
+            checkCeilingCollisionOnSlope(
+                targetSlopeY = positionComponent.y,
+                positionComponent = positionComponent,
+                motionComponent = motionComponent,
+                collisionComponent = collisionComponent
+            )
+        }
+
         return hitHorizontal || hitVertical
+    }
+
+    /**
+     * Checks if lifting or positioning the entity at its current/target Y position on a slope
+     * causes its head/top edge to collide with a ceiling tile above.
+     *
+     * If a ceiling collision is detected:
+     * - Clamps [positionComponent.y] to the bottom of the lowest colliding ceiling tile.
+     * - Sets [collisionComponent.isCollidingAbove] = true.
+     * - Stops horizontal and vertical velocity for GROUND_WALKING so the entity does not squeeze into the ceiling wedge.
+     * - Returns true.
+     */
+    internal fun checkCeilingCollisionOnSlope(
+        targetSlopeY: Double,
+        positionComponent: Position,
+        motionComponent: Motion,
+        collisionComponent: Collision
+    ): Boolean {
+        val headY = targetSlopeY + positionComponent.offsetY + collisionComponent.rect.y
+        val xPosLeft = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
+        val xPosRight = xPosLeft + collisionComponent.rect.width
+
+        val cxStart = (xPosLeft / gridSize).toIntFloor()
+        val cxEnd = ((xPosRight - 0.001) / gridSize).toIntFloor()
+        val headCy = (headY / gridSize).toIntFloor()
+
+        var maxCeilingBottomY = Double.NEGATIVE_INFINITY
+        var hitCeiling = false
+
+        for (cx in cxStart..cxEnd) {
+            for (cy in (headCy - 1)..(headCy + 1)) {
+                val collisionIndex = worldMapData.getCollisionIndex(cx, cy)
+                if (collisionIndex != 0) {
+                    val quad = getTileQuadPolygon(cx, cy, collisionIndex)
+                    // Bottom of ceiling tile cell:
+                    // For solid tile (index 1), bottom edge is (cy + 1) * gridSize.
+                    // For slope/custom polygon, bottom-most vertex Y is max(quad.p2.y, quad.p3.y).
+                    val cellCeilingBottomY = if (collisionIndex == 1) {
+                        (cy + 1) * gridSize
+                    } else {
+                        max(quad.p2.y, quad.p3.y)
+                    }
+
+                    if (headY < cellCeilingBottomY - 0.001 && headY >= cy * gridSize) {
+                        hitCeiling = true
+                        if (cellCeilingBottomY > maxCeilingBottomY) {
+                            maxCeilingBottomY = cellCeilingBottomY
+                        }
+                    }
+                }
+            }
+        }
+
+        if (hitCeiling) {
+            collisionComponent.isCollidingAbove = true
+            positionComponent.y = maxCeilingBottomY - positionComponent.offsetY - collisionComponent.rect.y
+            when (motionComponent.surfaceReactionY) {
+                Motion.GROUND_WALKING -> {
+                    motionComponent.velocityY = 0.0
+                    motionComponent.velocityX = 0.0
+                }
+                Motion.EXPLOSION_SLIDING -> {
+                    motionComponent.velocityY *= 0.07
+                    motionComponent.velocityX *= 0.1
+                }
+                Motion.BOUNCE -> motionComponent.velocityY *= -1.0
+                Motion.DESTROY -> motionComponent.velocityY = 0.0
+            }
+            return true
+        }
+        return false
     }
 }

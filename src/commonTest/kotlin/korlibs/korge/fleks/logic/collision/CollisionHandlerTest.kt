@@ -270,4 +270,47 @@ class CollisionHandlerTest {
         // Pos.x should be stopped at the right wall edge (x = 96.0)
         assertEquals(96.0, pos.x, 0.01, "Position X should be stopped at platform right edge x = 96.0")
     }
+
+    @Test
+    fun testCeilingCollisionWhenWalkingUpSlope() {
+        // Setup slope tile at (5, 10) -> x: [80..96], y: [160..176]
+        // Slope index 5: slopeTop at xr=0 is 8.0, at xr=16 is 16.0 (rises from y=168 down to y=160).
+        setTileCollisionIndex(cx = 5, cy = 10, collisionIndex = 5)
+
+        // Setup solid ceiling tile above at (5, 9) -> x: [80..96], y: [144..160]
+        // Bottom edge of ceiling tile is at y = 160.0.
+        val tileIdxCeiling = (5 % 16) + (9 % 16) * 16
+        val chunkAssetInfo = assetStore.worldMapData.chunkLookUpTable[0]!!
+        val tileMapData = chunkAssetInfo.levelMaps["default"]!!.stackedTileMapData as MutableList<MutableList<Int>>
+        tileMapData[tileIdxCeiling].add(1 shl 20)
+
+        // Sprite width = 16, height = 16.
+        // At x = 80.0, slope height is 8.0 (ground Y = 168.0).
+        // Head Y = 168.0 - 16.0 = 152.0.
+        // Ceiling bottom is at y = 160.0.
+        val pos = staticPositionComponent { x = 80.0; y = 144.0 }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+            isInSlopeTile = true
+        }
+
+        // Move RIGHT by 8.0 pixels to x = 88.0.
+        // Slope height at x = 88.0 (xr = 8.0) is 0.5 * 8 + 8 = 12.0.
+        // Proposed slope ground Y = 176 - 12 = 164.0.
+        // Proposed head Y = 164.0 - 16.0 = 148.0.
+        // Ceiling bottom is at y = 160.0! Proposed head Y (148.0) is 12.0px INSIDE ceiling!
+        val collided = handler.probeAndResolveCollision(
+            xMovement = 8.0,
+            yMovement = 0.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Should collide with ceiling above when walking up slope into ceiling")
+        assertTrue(collision.isCollidingAbove, "isCollidingAbove flag should be set")
+        assertEquals(160.0, pos.y, 0.01, "Position Y should be clamped so head rests against ceiling bottom at 160.0")
+        assertEquals(0.0, motion.velocityX, "velocityX should be zeroed for GROUND_WALKING when blocked by ceiling on slope")
+    }
 }
