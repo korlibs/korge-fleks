@@ -24,9 +24,9 @@ const val NO_COLLISION_SLOPE = 0.0
  *    - getTileQuadPolygon(cx, cy, collisionIndex) generates a 4-point polygon (QuadPolygon with vertices
  *      P0, P1, P2, P3) for each level map cell to be queried.
  *    - For rectangular tiles (collisionIndex == 1), the standard 16.0 × 16.0 rectangle is created.
- *    - For slope tiles (e.g. collisionIndex 4, 5, etc.), the top corner vertices are constructed according
- *      to the height values at the left and right edges of the cell. This allows representing arbitrary
- *      4-corner polygons or triangles.
+ *    - For slope tiles (e.g. collisionIndex 4, 5, etc.), the top or bottom corner vertices are constructed
+ *      according to the values at the top, bottom, left and right edges of the cell. This allows representing
+ *      arbitrary 4-corner polygons or triangles.
  * 2. Linear Movement of Leading Corners:
  *    - The leading corner points of the collision box are selected based on the movement direction
  *      (xMovement, yMovement).
@@ -108,15 +108,16 @@ class CollisionHandler(
                 val slopeBL = worldMapData.getCollisionSlopeBottom(cx, cy, 0.0)       // Bottom left
                 val slopeBR = worldMapData.getCollisionSlopeBottom(cx, cy, gridSize)  // Bottom right
 
-
                 val yTL = cellY + gridSize - slopeTL
                 val yTR = cellY + gridSize - slopeTR
+                val yBL = cellY + gridSize - slopeBL
+                val yBR = cellY + gridSize - slopeBR
 
                 QuadPolygon(
                     p0 = Point2D(cellX, yTL),                          // Slope Top-Left
                     p1 = Point2D(cellX + gridSize, yTR),               // Slope Top-Right
-                    p2 = Point2D(cellX + gridSize, cellY + gridSize),  // Bottom-Right
-                    p3 = Point2D(cellX, cellY + gridSize)              // Bottom-Left
+                    p2 = Point2D(cellX + gridSize, yBR),               // Bottom-Right
+                    p3 = Point2D(cellX, yBL)                           // Bottom-Left
                 )
             }
         }

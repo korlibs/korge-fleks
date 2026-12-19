@@ -68,7 +68,7 @@ class WorldMapData {
             else -> 0.0
         }
 
-    private fun slopeFct(index: Int, xr: Double): Double =
+    private fun slopeTopFct(index: Int, xr: Double): Double =
         when (index) {
             1 -> tileSize.toDouble()          // Solid tile top surface is at height tileSize (16.0) from cell bottom
             4 -> 0.5 * xr                     // 0.0 ... 8.0   uphill 1-2
@@ -84,6 +84,14 @@ class WorldMapData {
 
             else -> 0.0  // e.g. empty tile has no slope value
         }
+
+    private fun slopeBottomFct(index: Int, xr: Double): Double =
+        when (index) {
+            2 -> xr                           // 0.0 ... 16.0  right corner
+            3 -> -xr + 16.0                   // 16.0 ... 0.0  left corner
+            else -> 0.0
+        }
+
 
     // Internal tracing variables
     private var listOfEmptyTilesetErrorsLogged: MutableSet<Pair<String, Int>> = mutableSetOf()
@@ -161,7 +169,7 @@ class WorldMapData {
     fun getCollisionSlopeTop(cx: Int, cy: Int, xr: Double, callback: (slopeValue: Double, dampingValue: Double) -> Unit) {
         val collisionIndex = getCollisionIndex(cx, cy)
         if (collisionIndex != 0) {
-            callback(slopeFct(collisionIndex, xr), dampingFct(collisionIndex))
+            callback(slopeTopFct(collisionIndex, xr), dampingFct(collisionIndex))
         } else {
             callback(NO_COLLISION_SLOPE, 0.0)
         }
@@ -179,7 +187,7 @@ class WorldMapData {
     fun getCollisionSlopeTop(cx: Int, cy: Int, xr: Double): Double {
         val collisionIndex = getCollisionIndex(cx, cy)
         if (collisionIndex != 0) {
-            return slopeFct(collisionIndex, xr)
+            return slopeTopFct(collisionIndex, xr)
         }
         return NO_COLLISION_SLOPE
     }
@@ -196,8 +204,7 @@ class WorldMapData {
     fun getCollisionSlopeBottom(cx: Int, cy: Int, xr: Double): Double {
         val collisionIndex = getCollisionIndex(cx, cy)
         if (collisionIndex != 0) {
-            // TODO: Fix slope calculation
-//            return slopeFct(collisionIndex, xr)
+            return slopeBottomFct(collisionIndex, xr)
         }
         return NO_COLLISION_SLOPE
     }
@@ -256,7 +263,7 @@ class WorldMapData {
             1 -> true  // Solid tile
             else -> {  // Slope tile
                 val xr = (x - cx * tileSizeDouble).coerceIn(0.0, tileSizeDouble)
-                val slopeVal = slopeFct(collisionIndex, xr)
+                val slopeVal = slopeTopFct(collisionIndex, xr)
                 val ySurface = (cy + 1) * tileSizeDouble - slopeVal
                 y >= ySurface
             }
