@@ -178,7 +178,8 @@ class CollisionHandler(
         yPosInitialTop: Double,
         yPosInitialBottom: Double,
         xMovement: Double,
-        yMovement: Double
+        yMovement: Double,
+        isInSlopeTile: Boolean = false
     ): List<Point2D> {
         val rawCorners = mutableListOf<Point2D>()
         val xLeading = if (xMovement >= 0.0) xPosInitialRight else xPosInitialLeft
@@ -192,6 +193,11 @@ class CollisionHandler(
 
         // 3. Trailing bottom edge (probe for ground/footing along bottom)
         addPointsAlongEdge(rawCorners, xPosInitialLeft, yPosInitialBottom, xPosInitialRight, yPosInitialBottom, gridSize)
+
+        // 4. Top horizontal edge (probe for ceiling collision along top/head ONLY when moving UP or on a slope)
+        if (yMovement < 0.0 || isInSlopeTile) {
+            addPointsAlongEdge(rawCorners, xPosInitialLeft, yPosInitialTop, xPosInitialRight, yPosInitialTop, gridSize)
+        }
 
         return rawCorners.distinct()
     }
@@ -213,6 +219,9 @@ class CollisionHandler(
         if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY == Motion.DESTROY || motionComponent.surfaceReactionX == Motion.DESTROY) return null
 
         val footYInitial = positionComponent.y + positionComponent.offsetY + collisionComponent.rect.y + collisionComponent.rect.height
+        // Tiles above the entity's initial foot level cannot be ground floor tiles under feet
+        if ((cy + 1) * gridSize < footYInitial - 4.0) return null
+
         val xPosLeftMoved = positionComponent.x + xMovement + positionComponent.offsetX + collisionComponent.rect.x
         val xPosRightMoved = xPosLeftMoved + collisionComponent.rect.width
 
@@ -306,8 +315,8 @@ class CollisionHandler(
         // Skip floor edge (Edge 0) when moving UP (jumping), if probe point is not on bottom edge (feet), or if tile above is not empty (internal wall seam)
         if (edgeIdx == 0 && (yMovement < 0.0 || cornerY < yPosInitialBottom - 1.0 || worldMapData.getCollisionIndex(cx, cy - 1) != 0)) return true
 
-        // Skip ceiling edge (Edge 2) when moving DOWN (falling) or if probe point is not on top edge (head)
-        if (edgeIdx == 2 && (yMovement > 0.0 || cornerY > yPosInitialTop + 1.0)) return true
+        // Skip ceiling edge (Edge 2) when moving DOWN (falling) unless on a slope, or if probe point is not on top edge (head)
+        if (edgeIdx == 2 && (yMovement > 0.0 && !isInSlopeTile || cornerY > yPosInitialTop + 1.0)) return true
 
         return false
     }
@@ -355,8 +364,39 @@ class CollisionHandler(
         positionComponent: Position,
         motionComponent: Motion,
         collisionComponent: Collision,
+        xPosInitialLeft: Double = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x,
+        yPosInitialTop: Double = positionComponent.y + positionComponent.offsetY + collisionComponent.rect.y,
         safetyMargin: Double = 0.001
     ) {
+        if (hitEdgeIndexV == 2) {
+            collisionComponent.isCollidingAbove = true
+            collisionComponent.isGrounded = true
+            collisionComponent.isInSlopeTile = true
+            if (xMovement != 0.0) {
+                positionComponent.x = xPosInitialLeft - positionComponent.offsetX - collisionComponent.rect.x
+                positionComponent.y = yPosInitialTop - positionComponent.offsetY - collisionComponent.rect.y
+                if (xMovement > 0.0) collisionComponent.right = true
+                if (xMovement < 0.0) collisionComponent.left = true
+                collisionComponent.isInFrontOfWall = true
+            } else {
+                val cellCeilingBottomY = (hitCyV + 1) * gridSize
+                positionComponent.y = cellCeilingBottomY - positionComponent.offsetY - collisionComponent.rect.y
+            }
+            when (motionComponent.surfaceReactionY) {
+                Motion.GROUND_WALKING -> {
+                    motionComponent.velocityY = 0.0
+                    motionComponent.velocityX = 0.0
+                }
+                Motion.EXPLOSION_SLIDING -> {
+                    motionComponent.velocityY *= 0.07
+                    motionComponent.velocityX *= 0.1
+                }
+                Motion.BOUNCE -> motionComponent.velocityY *= -1.0
+                Motion.DESTROY -> motionComponent.velocityY = 0.0
+            }
+            return
+        }
+
         val allowedFractionY = max(0.0, minTY - safetyMargin)
         positionComponent.y += yMovement * allowedFractionY
 
@@ -395,13 +435,6 @@ class CollisionHandler(
                 if (!isProjectile) {
                     val targetSlopeY = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
                     positionComponent.y = targetSlopeY
-
-                    checkCeilingCollisionOnSlope(
-                        targetSlopeY = targetSlopeY,
-                        positionComponent = positionComponent,
-                        motionComponent = motionComponent,
-                        collisionComponent = collisionComponent
-                    )
                 }
 
                 collisionComponent.slopeSpeedFactor = if (isRunningUp) 0.8 else if (isRunningDown) 1.2 else 1.0
@@ -465,17 +498,43 @@ class CollisionHandler(
         val yPosMovedTop = yPosInitialTop + yMovement
         val yPosMovedBottom = yPosInitialBottom + yMovement
 
+        // Calculate upward Y displacement if moving along a slope
+        var dySlope = 0.0
+        if (collisionComponent.isInSlopeTile && xMovement != 0.0) {
+            val cxInitial = ((if (xMovement > 0.0) xPosInitialRight else xPosInitialLeft) / gridSize).toIntFloor()
+            val cyInitial = (yPosInitialBottom / gridSize).toIntFloor()
+            var slopeL = 0.0
+            var slopeR = 0.0
+            worldMapData.getCollisionSlopeTop(cxInitial, cyInitial, 0.0) { s, _ -> slopeL = s }
+            worldMapData.getCollisionSlopeTop(cxInitial, cyInitial, gridSize) { s, _ -> slopeR = s }
+            val deltaSlope = slopeR - slopeL
+            if ((deltaSlope > 0.0 && xMovement > 0.0) || (deltaSlope < 0.0 && xMovement < 0.0)) {
+                val footXStart = if (deltaSlope > 0.0) xPosInitialRight else xPosInitialLeft
+                val footXEnd = footXStart + xMovement
+                val xrStart = (footXStart - cxInitial * gridSize).coerceIn(0.0, gridSize)
+                val xrEnd = (footXEnd - cxInitial * gridSize).coerceIn(0.0, gridSize)
+                var sValStart = 0.0
+                var sValEnd = 0.0
+                worldMapData.getCollisionSlopeTop(cxInitial, cyInitial, xrStart) { s, _ -> sValStart = s }
+                worldMapData.getCollisionSlopeTop(cxInitial, cyInitial, xrEnd) { s, _ -> sValEnd = s }
+                dySlope = max(0.0, sValEnd - sValStart)
+            }
+        }
+
+        val effectiveYMovement = yMovement - dySlope
+
         // Step 1: Swept bounding box of candidate tiles along the movement trajectory
         val left = min(xPosInitialLeft, xPosMovedLeft)
         val right = max(xPosInitialRight, xPosMovedRight)
-        val top = min(yPosInitialTop, yPosMovedTop)
+        val top = min(yPosInitialTop, yPosMovedTop - dySlope)
         val bottom = max(yPosInitialBottom, yPosMovedBottom) + if (yMovement >= 0.0) gridSize else 0.0
 
         // Step 2: Select probe points along leading edges and corners in movement direction
         val corners = generateProbePoints(
             xPosInitialLeft, xPosInitialRight,
             yPosInitialTop, yPosInitialBottom,
-            xMovement, yMovement
+            xMovement, effectiveYMovement,
+            isInSlopeTile = collisionComponent.isInSlopeTile
         )
 
         var minTX = 1.0
@@ -524,7 +583,7 @@ class CollisionHandler(
                 val overlapsHorizontally = (cellRight > xPosInitialLeft + 0.001) && (cellLeft < xPosInitialRight - 0.001)
 
                 val isWall = isWallCell(cy, yPosInitialBottom)
-                val isCeiling = overlapsHorizontally && ((cy + 1) * gridSize <= yPosInitialTop + 1.0)
+                val isCeiling = overlapsHorizontally && ((cy + 1) * gridSize <= yPosInitialTop + 1.0 || collisionComponent.isInSlopeTile || dySlope > 0.0)
                 val quad = getTileQuadPolygon(cx, cy, collisionIndex)
                 val quadEdges = arrayOf(
                     Pair(quad.p0, quad.p1), // Edge 0: Top / Sloped edge
@@ -537,7 +596,7 @@ class CollisionHandler(
                     val s1x = corner.x
                     val s1y = corner.y
                     val s2x = corner.x + xMovement
-                    val s2y = corner.y + yMovement
+                    val s2y = corner.y + effectiveYMovement
 
                     debugShapesComponent?.let { debugSaveRatioPointY(it, s1x, s1y) }
                     debugShapesComponent?.let { debugSaveRatioPointX(it, s2x, s2y) }
@@ -594,9 +653,11 @@ class CollisionHandler(
 
         if (hitVertical) {
             applyVerticalResolution(
-                yMovement, xMovement, minTY,
+                effectiveYMovement, xMovement, minTY,
                 hitEdgeIndexV, hitCollisionIndexV, hitCxV, hitCyV,
-                positionComponent, motionComponent, collisionComponent
+                positionComponent, motionComponent, collisionComponent,
+                xPosInitialLeft = xPosInitialLeft,
+                yPosInitialTop = yPosInitialTop
             )
         } else {
             positionComponent.y += yMovement
@@ -605,6 +666,9 @@ class CollisionHandler(
         if (collisionComponent.isInSlopeTile) {
             checkCeilingCollisionOnSlope(
                 targetSlopeY = positionComponent.y,
+                xPosInitialLeft = xPosInitialLeft,
+                yPosInitialTop = yPosInitialTop,
+                xMovement = xMovement,
                 positionComponent = positionComponent,
                 motionComponent = motionComponent,
                 collisionComponent = collisionComponent
@@ -619,13 +683,17 @@ class CollisionHandler(
      * causes its head/top edge to collide with a ceiling tile above.
      *
      * If a ceiling collision is detected:
-     * - Clamps [positionComponent.y] to the bottom of the lowest colliding ceiling tile.
+     * - Restores [positionComponent.x] and [positionComponent.y] if horizontal movement pushed the entity into the ceiling wedge.
+     * - Clamps [positionComponent.y] to the bottom of the lowest colliding ceiling tile when stationary.
      * - Sets [collisionComponent.isCollidingAbove] = true.
      * - Stops horizontal and vertical velocity for GROUND_WALKING so the entity does not squeeze into the ceiling wedge.
      * - Returns true.
      */
     internal fun checkCeilingCollisionOnSlope(
         targetSlopeY: Double,
+        xPosInitialLeft: Double,
+        yPosInitialTop: Double,
+        xMovement: Double,
         positionComponent: Position,
         motionComponent: Motion,
         collisionComponent: Collision
@@ -661,7 +729,20 @@ class CollisionHandler(
 
         if (hitCeiling) {
             collisionComponent.isCollidingAbove = true
-            positionComponent.y = maxCeilingBottomY - positionComponent.offsetY - collisionComponent.rect.y
+            collisionComponent.isGrounded = true
+            collisionComponent.isInSlopeTile = true
+
+            if (xMovement != 0.0) {
+                // Revert movement so entity does not creep into the ceiling wedge
+                positionComponent.x = xPosInitialLeft - positionComponent.offsetX - collisionComponent.rect.x
+                positionComponent.y = yPosInitialTop - positionComponent.offsetY - collisionComponent.rect.y
+                if (xMovement > 0.0) collisionComponent.right = true
+                if (xMovement < 0.0) collisionComponent.left = true
+                collisionComponent.isInFrontOfWall = true
+            } else {
+                positionComponent.y = maxCeilingBottomY - positionComponent.offsetY - collisionComponent.rect.y
+            }
+
             when (motionComponent.surfaceReactionY) {
                 Motion.GROUND_WALKING -> {
                     motionComponent.velocityY = 0.0

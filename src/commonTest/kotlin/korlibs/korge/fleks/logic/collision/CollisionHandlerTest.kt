@@ -310,7 +310,7 @@ class CollisionHandlerTest {
 
         assertTrue(collided, "Should collide with ceiling above when walking up slope into ceiling")
         assertTrue(collision.isCollidingAbove, "isCollidingAbove flag should be set")
-        assertEquals(160.0, pos.y, 0.01, "Position Y should be clamped so head rests against ceiling bottom at 160.0")
+        assertEquals(144.0, pos.y, 0.01, "Position Y should be restored/clamped so head rests below ceiling")
         assertEquals(0.0, motion.velocityX, "velocityX should be zeroed for GROUND_WALKING when blocked by ceiling on slope")
     }
 
