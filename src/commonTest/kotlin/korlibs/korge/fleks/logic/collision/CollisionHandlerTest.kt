@@ -313,4 +313,71 @@ class CollisionHandlerTest {
         assertEquals(160.0, pos.y, 0.01, "Position Y should be clamped so head rests against ceiling bottom at 160.0")
         assertEquals(0.0, motion.velocityX, "velocityX should be zeroed for GROUND_WALKING when blocked by ceiling on slope")
     }
+
+    @Test
+    fun testProjectileDiagonalSlopeImpact() {
+        // Setup slope tile at (5, 10) -> x: [80..96], y: [160..176]
+        setTileCollisionIndex(cx = 5, cy = 10, collisionIndex = 5)
+
+        // Setup solid filler tiles below at (5, 11) and (5, 12)
+        val chunkAssetInfo = assetStore.worldMapData.chunkLookUpTable[0]!!
+        val tileMapData = chunkAssetInfo.levelMaps["default"]!!.stackedTileMapData as MutableList<MutableList<Int>>
+        val tileIdx11 = (5 % 16) + (11 % 16) * 16
+        val tileIdx12 = (5 % 16) + (12 % 16) * 16
+        tileMapData[tileIdx11].add(1 shl 20)
+        tileMapData[tileIdx12].add(1 shl 20)
+
+        // Projectile starts at x = 70.0, y = 140.0, moving diagonally down-right (x +20.0, y +32.0)
+        val pos = staticPositionComponent { x = 70.0; y = 140.0 }
+        val motion = staticMotionComponent { velocityX = 200.0; velocityY = 320.0 }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 8.0, 8.0)
+            isInSlopeTile = false
+        }
+
+        val collided = handler.probeAndResolveCollision(
+            xMovement = 20.0,
+            yMovement = 32.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Diagonal projectile should collide with slope tile")
+        assertTrue(collision.isGrounded, "isGrounded should be set upon slope collision")
+        assertTrue(collision.isInSlopeTile, "isInSlopeTile should be set upon slope collision")
+        // The collision must happen at the slope tile row 10, NOT 2 tiles below at row 12!
+        assertTrue(pos.y < 176.0, "Collision position Y (${pos.y}) must be on slope tile row 10 (Y < 176), not 2 tiles below at row 12!")
+    }
+
+    @Test
+    fun testWalkingRightUpSlopeLiftsPlayer() {
+        // Setup slope tile at (5, 10) -> x: [80..96], y: [160..176]
+        // Slope index 5: rises from height 8.0 at left (xr=0) to 16.0 at right (xr=16). Ground Y: 168.0 to 160.0.
+        setTileCollisionIndex(cx = 5, cy = 10, collisionIndex = 5)
+
+        // Player standing on flat ground at x = 70.0 (feet at y = 176.0, height = 16) -> pos.y = 160.0
+        val pos = staticPositionComponent { x = 70.0; y = 160.0 }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+            isInSlopeTile = false
+        }
+
+        // Move RIGHT by 12.0 pixels into the slope tile
+        val collided = handler.probeAndResolveCollision(
+            xMovement = 12.0,
+            yMovement = 0.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Player walking right should collide/ground-snap onto slope tile")
+        assertTrue(collision.isGrounded, "Player should be grounded on slope tile")
+        assertTrue(collision.isInSlopeTile, "Player should be flagged as in slope tile")
+        // Feet Y should be lifted above 176.0 onto the slope surface
+        val feetY = pos.y + 16.0
+        assertTrue(feetY < 176.0, "Player feet Y ($feetY) should be lifted up the slope (less than 176.0)")
+    }
 }

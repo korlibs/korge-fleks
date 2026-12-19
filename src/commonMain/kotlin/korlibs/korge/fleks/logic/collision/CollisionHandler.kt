@@ -206,10 +206,13 @@ class CollisionHandler(
         xMovement: Double,
         yMovement: Double,
         positionComponent: Position,
+        motionComponent: Motion,
         collisionComponent: Collision
     ): GroundSnapResult? {
-        if (yMovement < 0.0 || collisionIndex == 0) return null
+        // Projectiles (DESTROY reaction) move on pure 2D ray trajectories and should not ground-snap to tiles
+        if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY == Motion.DESTROY || motionComponent.surfaceReactionX == Motion.DESTROY) return null
 
+        val footYInitial = positionComponent.y + positionComponent.offsetY + collisionComponent.rect.y + collisionComponent.rect.height
         val xPosLeftMoved = positionComponent.x + xMovement + positionComponent.offsetX + collisionComponent.rect.x
         val xPosRightMoved = xPosLeftMoved + collisionComponent.rect.width
 
@@ -219,11 +222,11 @@ class CollisionHandler(
         worldMapData.getCollisionSlopeTop(cx, cy, gridSize) { s, _ -> slopeR = s }
         val deltaSlope = slopeR - slopeL
 
-        val footXMoved = if (deltaSlope > 0.0) xPosRightMoved else if (deltaSlope < 0.0) xPosLeftMoved else xPosLeftMoved + collisionComponent.rect.width * 0.5
-        val footYMoved = positionComponent.y + yMovement + positionComponent.offsetY + collisionComponent.rect.y + collisionComponent.rect.height
-
         val cellLeft = cx * gridSize
         val cellRight = cellLeft + gridSize
+
+        val footXMoved = if (deltaSlope > 0.0) min(xPosRightMoved, cellRight - 0.001) else if (deltaSlope < 0.0) max(xPosLeftMoved, cellLeft + 0.001) else (xPosLeftMoved + collisionComponent.rect.width * 0.5).coerceIn(cellLeft, cellRight)
+        val footYMoved = footYInitial + yMovement
 
         if (collisionIndex != 1) {
             if (footXMoved >= cellLeft - 1.0 && footXMoved <= cellRight + 1.0) {
@@ -231,14 +234,15 @@ class CollisionHandler(
                 var slopeVal = NO_COLLISION_SLOPE
                 worldMapData.getCollisionSlopeTop(cx, cy, xr) { s, _ -> slopeVal = s }
                 val slopeGroundY = (cy + 1) * gridSize - slopeVal
-                if (footYMoved >= slopeGroundY - 2.0 && footYMoved <= (cy + 1) * gridSize + 2.0) {
+                if (footYMoved >= slopeGroundY - 4.0 && footYMoved <= (cy + 1) * gridSize + 4.0) {
+                    val tSnap = if (yMovement > 0.0) ((slopeGroundY - footYInitial) / yMovement).coerceIn(0.0, 1.0) else 0.0
                     return GroundSnapResult(
                         hitVertical = true,
                         hitEdgeIndexV = 0,
                         hitCollisionIndexV = collisionIndex,
                         hitCxV = cx,
                         hitCyV = cy,
-                        minTY = 0.0
+                        minTY = tSnap
                     )
                 }
             }
@@ -250,13 +254,14 @@ class CollisionHandler(
                 val solidGroundY = cy * gridSize
                 val maxSubmerge = if (collisionComponent.isInSlopeTile) 2.0 else 0.0
                 if (footYMoved >= solidGroundY - 4.0 && footYMoved <= solidGroundY + maxSubmerge) {
+                    val tSnap = if (yMovement > 0.0) ((solidGroundY - footYInitial) / yMovement).coerceIn(0.0, 1.0) else 0.0
                     return GroundSnapResult(
                         hitVertical = true,
                         hitEdgeIndexV = 0,
                         hitCollisionIndexV = 1,
                         hitCxV = cx,
                         hitCyV = cy,
-                        minTY = 0.0
+                        minTY = tSnap
                     )
                 }
             }
@@ -383,15 +388,18 @@ class CollisionHandler(
                 collisionComponent.slopeValue = slopeVal
 
                 // Lift/adjust entity Y position directly to the slope surface height based on selected foot corner
-                val targetSlopeY = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
-                positionComponent.y = targetSlopeY
+                val isProjectile = motionComponent.surfaceReactionY == Motion.DESTROY || motionComponent.surfaceReactionX == Motion.DESTROY
+                if (!isProjectile) {
+                    val targetSlopeY = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
+                    positionComponent.y = targetSlopeY
 
-                checkCeilingCollisionOnSlope(
-                    targetSlopeY = targetSlopeY,
-                    positionComponent = positionComponent,
-                    motionComponent = motionComponent,
-                    collisionComponent = collisionComponent
-                )
+                    checkCeilingCollisionOnSlope(
+                        targetSlopeY = targetSlopeY,
+                        positionComponent = positionComponent,
+                        motionComponent = motionComponent,
+                        collisionComponent = collisionComponent
+                    )
+                }
 
                 collisionComponent.slopeSpeedFactor = if (isRunningUp) 0.8 else if (isRunningDown) 1.2 else 1.0
             } else if (hitCollisionIndexV == 1) {
@@ -399,8 +407,11 @@ class CollisionHandler(
                 collisionComponent.slopeValue = NO_COLLISION_SLOPE
                 collisionComponent.slopeSpeedFactor = 1.0
 
-                // Snap entity Y position directly to top of solid tile grid line
-                positionComponent.y = hitCyV * gridSize - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
+                val isProjectile = motionComponent.surfaceReactionY == Motion.DESTROY || motionComponent.surfaceReactionX == Motion.DESTROY
+                if (!isProjectile) {
+                    // Snap entity Y position directly to top of solid tile grid line
+                    positionComponent.y = hitCyV * gridSize - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
+                }
             }
         }
 
@@ -486,9 +497,9 @@ class CollisionHandler(
 
                 val snapResult = checkGroundProximitySnap(
                     cx, cy, collisionIndex, xMovement, yMovement,
-                    positionComponent, collisionComponent
+                    positionComponent, motionComponent, collisionComponent
                 )
-                if (snapResult != null) {
+                if (snapResult != null && (!hitVertical || snapResult.minTY < minTY)) {
                     hitVertical = snapResult.hitVertical
                     hitEdgeIndexV = snapResult.hitEdgeIndexV
                     hitCollisionIndexV = snapResult.hitCollisionIndexV
@@ -541,7 +552,7 @@ class CollisionHandler(
                         if (t != null) {
                             val isVertEdge = (edgeIdx == 0 || edgeIdx == 2)
                             val isHorizEdge = (edgeIdx == 1 || edgeIdx == 3)
-                            val isValidVertHit = (edgeIdx == 0 && !isWall) || (edgeIdx == 2 && isCeiling)
+                            val isValidVertHit = (edgeIdx == 0 && (!isWall || collisionIndex != 1)) || (edgeIdx == 2 && isCeiling)
                             if (isHorizEdge && t < minTX) {
                                 minTX = t
                                 hitHorizontal = true
@@ -609,29 +620,23 @@ class CollisionHandler(
         collisionComponent: Collision
     ): Boolean {
         val headY = targetSlopeY + positionComponent.offsetY + collisionComponent.rect.y
+        val footY = targetSlopeY + positionComponent.offsetY + collisionComponent.rect.y + collisionComponent.rect.height
         val xPosLeft = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x
         val xPosRight = xPosLeft + collisionComponent.rect.width
 
         val cxStart = (xPosLeft / gridSize).toIntFloor()
         val cxEnd = ((xPosRight - 0.001) / gridSize).toIntFloor()
         val headCy = (headY / gridSize).toIntFloor()
+        val footCy = (footY / gridSize).toIntFloor()
 
         var maxCeilingBottomY = Double.NEGATIVE_INFINITY
         var hitCeiling = false
 
         for (cx in cxStart..cxEnd) {
-            for (cy in (headCy - 1)..(headCy + 1)) {
+            for (cy in (headCy - 1)..min(headCy, footCy - 1)) {
                 val collisionIndex = worldMapData.getCollisionIndex(cx, cy)
-                if (collisionIndex != 0) {
-                    val quad = getTileQuadPolygon(cx, cy, collisionIndex)
-                    // Bottom of ceiling tile cell:
-                    // For solid tile (index 1), bottom edge is (cy + 1) * gridSize.
-                    // For slope/custom polygon, bottom-most vertex Y is max(quad.p2.y, quad.p3.y).
-                    val cellCeilingBottomY = if (collisionIndex == 1) {
-                        (cy + 1) * gridSize
-                    } else {
-                        max(quad.p2.y, quad.p3.y)
-                    }
+                if (collisionIndex == 1) {
+                    val cellCeilingBottomY = (cy + 1) * gridSize
 
                     if (headY < cellCeilingBottomY - 0.001 && headY >= cy * gridSize) {
                         hitCeiling = true
