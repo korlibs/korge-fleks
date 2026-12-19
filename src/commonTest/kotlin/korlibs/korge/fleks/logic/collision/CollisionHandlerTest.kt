@@ -380,4 +380,74 @@ class CollisionHandlerTest {
         val feetY = pos.y + 16.0
         assertTrue(feetY < 176.0, "Player feet Y ($feetY) should be lifted up the slope (less than 176.0)")
     }
+
+    @Test
+    fun testMultiTileSlopeTransition() {
+        // Setup 2 continuous slope tiles at row 10 (y: 160..176):
+        // Tile (5, 10): slope index 4 (uphill 1-2, height 0.0 to 8.0, x: [80..96])
+        // Tile (6, 10): slope index 5 (uphill 2-2, height 8.0 to 16.0, x: [96..112])
+        setTileCollisionIndex(cx = 5, cy = 10, collisionIndex = 4)
+        val chunkAssetInfo = assetStore.worldMapData.chunkLookUpTable[0]!!
+        val tileMapData = chunkAssetInfo.levelMaps["default"]!!.stackedTileMapData as MutableList<MutableList<Int>>
+        val tileIdx6 = (6 % 16) + (10 % 16) * 16
+        tileMapData[tileIdx6].add(5 shl 20)
+        assetStore.worldMapData.chunkGridVania[0, 0] = 0
+
+        // Player (width 16, height 16) at x = 90.0 (spanning x: 90..106, crossing from tile 5 to tile 6).
+        // Right foot is at x = 106.0 (inside Tile 6, xr = 10.0 in tile 6).
+        // Slope height at xr = 10.0 in tile 6 is 0.5 * 10 + 8 = 13.0. Ground Y = 176 - 13 = 163.0.
+        // Target pos.y should be 163.0 - 16 = 147.0 (feet Y = 163.0, height = 13.0).
+        val pos = staticPositionComponent { x = 90.0; y = 152.0 }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+            isInSlopeTile = true
+        }
+
+        val collided = handler.probeAndResolveCollision(
+            xMovement = 0.1,
+            yMovement = 0.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Player on multi-tile slope transition should collide with slope")
+        assertTrue(collision.isInSlopeTile, "Player should be in slope tile")
+        val feetY = pos.y + 16.0
+        // Feet Y should be at 163.0 (height 13.0), NOT sunk to 168.0 (height 8.0)!
+        assertEquals(163.0, feetY, 0.1, "Player feet Y ($feetY) should be at height 13.0 (ground Y 163.0), not sunk to height 8.0 (ground Y 168.0)")
+    }
+
+    @Test
+    fun testSlopeTopToSolidTileTransition() {
+        // Setup slope tile (5, 10) with height 8..16 (index 5) and solid tile (6, 10) with height 16.0 (index 1)
+        setTileCollisionIndex(cx = 5, cy = 10, collisionIndex = 5)
+        val chunkAssetInfo = assetStore.worldMapData.chunkLookUpTable[0]!!
+        val tileMapData = chunkAssetInfo.levelMaps["default"]!!.stackedTileMapData as MutableList<MutableList<Int>>
+        val tileIdx6 = (6 % 16) + (10 % 16) * 16
+        tileMapData[tileIdx6].add(1 shl 20) // solid tile index 1
+        assetStore.worldMapData.chunkGridVania[0, 0] = 0
+
+        // Player at x = 90.0 (spanning x: 90..106, right foot is at x = 106.0 inside solid tile 6 at cx = 6)
+        val pos = staticPositionComponent { x = 90.0; y = 144.0 }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+            isInSlopeTile = true
+        }
+
+        val collided = handler.probeAndResolveCollision(
+            xMovement = 0.1,
+            yMovement = 0.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Player transitioning from top of slope to solid tile should collide")
+        val feetY = pos.y + 16.0
+        // Feet Y must stay at 160.0 (top of solid tile), NOT pulled down to 176.0 (bottom of tile 10)!
+        assertEquals(160.0, feetY, 0.1, "Player feet Y ($feetY) should remain at height 16.0 (ground Y 160.0), not pulled down to 176.0")
+    }
 }

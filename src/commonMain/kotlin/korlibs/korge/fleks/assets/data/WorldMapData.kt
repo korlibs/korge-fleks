@@ -70,6 +70,7 @@ class WorldMapData {
 
     private fun slopeFct(index: Int, xr: Double): Double =
         when (index) {
+            1 -> tileSize.toDouble()          // Solid tile top surface is at height tileSize (16.0) from cell bottom
             4 -> 0.5 * xr                     // 0.0 ... 8.0   uphill 1-2
             5 -> 0.5 * xr + 8.0               // 8.0 ... 16.0  uphill 2-2
             6 -> -0.5 * xr + 16.0             // 16.0 ... 8.0  downhill 1-2
@@ -81,7 +82,7 @@ class WorldMapData {
             12 -> -0.333333 * xr + 10.666666  // downhill 2-3
             13 -> -0.333333 * xr + 5.333333   // downhill 3-3
 
-            else -> 0.0  // e.g. empty or solid tile have no slope value
+            else -> 0.0  // e.g. empty tile has no slope value
         }
 
     // Internal tracing variables

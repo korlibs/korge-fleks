@@ -382,9 +382,12 @@ class CollisionHandler(
                 // xPosRight when slope rises to the right (deltaSlope > 0), xPosLeft when slope falls to the right (deltaSlope < 0)
                 val footX = if (deltaSlope > 0.0) xPosRight else if (deltaSlope < 0.0) xPosLeft else xPosLeft + collisionComponent.rect.width * 0.5
 
-                val xr = (footX - hitCxV * gridSize).coerceIn(0.0, gridSize)
+                val footCx = (footX / gridSize).toIntFloor()
+                val actualSlopeCx = if (worldMapData.getCollisionIndex(footCx, hitCyV) != 0) footCx else hitCxV
+
+                val xr = (footX - actualSlopeCx * gridSize).coerceIn(0.0, gridSize)
                 var slopeVal = NO_COLLISION_SLOPE
-                worldMapData.getCollisionSlopeTop(hitCxV, hitCyV, xr) { s, _ -> slopeVal = s }
+                worldMapData.getCollisionSlopeTop(actualSlopeCx, hitCyV, xr) { s, _ -> slopeVal = s }
                 collisionComponent.slopeValue = slopeVal
 
                 // Lift/adjust entity Y position directly to the slope surface height based on selected foot corner
@@ -499,13 +502,21 @@ class CollisionHandler(
                     cx, cy, collisionIndex, xMovement, yMovement,
                     positionComponent, motionComponent, collisionComponent
                 )
-                if (snapResult != null && (!hitVertical || snapResult.minTY < minTY)) {
-                    hitVertical = snapResult.hitVertical
-                    hitEdgeIndexV = snapResult.hitEdgeIndexV
-                    hitCollisionIndexV = snapResult.hitCollisionIndexV
-                    hitCxV = snapResult.hitCxV
-                    hitCyV = snapResult.hitCyV
-                    minTY = snapResult.minTY
+                if (snapResult != null) {
+                    val isCurrentSlope = hitCollisionIndexV != 1 && hitCollisionIndexV != 0
+                    val isNewSlope = snapResult.hitCollisionIndexV != 1 && snapResult.hitCollisionIndexV != 0
+                    val footXForCell = if (xMovement >= 0.0) positionComponent.x + xMovement + positionComponent.offsetX + collisionComponent.rect.x + collisionComponent.rect.width else positionComponent.x + xMovement + positionComponent.offsetX + collisionComponent.rect.x
+                    val targetFootCx = (footXForCell / gridSize).toIntFloor()
+                    val isBetterSlope = isNewSlope && (!isCurrentSlope || cy < hitCyV || (cy == hitCyV && cx == targetFootCx))
+
+                    if (!hitVertical || isBetterSlope || (!isCurrentSlope && snapResult.minTY <= minTY)) {
+                        hitVertical = snapResult.hitVertical
+                        hitEdgeIndexV = snapResult.hitEdgeIndexV
+                        hitCollisionIndexV = snapResult.hitCollisionIndexV
+                        hitCxV = snapResult.hitCxV
+                        hitCyV = snapResult.hitCyV
+                        minTY = snapResult.minTY
+                    }
                 }
 
                 val cellLeft = cx * gridSize
