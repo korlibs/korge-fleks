@@ -450,4 +450,30 @@ class CollisionHandlerTest {
         // Feet Y must stay at 160.0 (top of solid tile), NOT pulled down to 176.0 (bottom of tile 10)!
         assertEquals(160.0, feetY, 0.1, "Player feet Y ($feetY) should remain at height 16.0 (ground Y 160.0), not pulled down to 176.0")
     }
+
+    @Test
+    fun testSlopedCeilingTileCollision() {
+        // Setup sloped ceiling tile at (5, 9) -> index 2 (bottom slope: xr=0 -> 0.0, xr=16 -> 16.0)
+        // Bottom Y of cell (5, 9) goes from Y=160 (at x=80) up to Y=144 (at x=96)
+        setTileCollisionIndex(cx = 5, cy = 9, collisionIndex = 2)
+
+        // Projectile or sprite moving up into sloped ceiling tile at x = 88.0 (xr = 8.0, sloped ceiling Y = 160 - 8 = 152.0)
+        val pos = staticPositionComponent { x = 80.0; y = 156.0 }
+        val motion = staticMotionComponent { velocityX = 50.0; velocityY = -50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+            isInSlopeTile = true
+        }
+
+        val collided = handler.probeAndResolveCollision(
+            xMovement = 8.0,
+            yMovement = -4.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Should collide with sloped ceiling tile")
+        assertTrue(collision.isCollidingAbove, "isCollidingAbove flag should be set for sloped ceiling")
+    }
 }

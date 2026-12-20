@@ -71,6 +71,8 @@ class WorldMapData {
     private fun slopeTopFct(index: Int, xr: Double): Double =
         when (index) {
             1 -> tileSize.toDouble()          // Solid tile top surface is at height tileSize (16.0) from cell bottom
+            2 -> tileSize.toDouble()          // Right corner
+            3 -> tileSize.toDouble()          // Left corner
             4 -> 0.5 * xr                     // 0.0 ... 8.0   uphill 1-2
             5 -> 0.5 * xr + 8.0               // 8.0 ... 16.0  uphill 2-2
             6 -> -0.5 * xr + 16.0             // 16.0 ... 8.0  downhill 1-2

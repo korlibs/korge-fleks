@@ -380,7 +380,10 @@ class CollisionHandler(
                 if (xMovement < 0.0) collisionComponent.left = true
                 collisionComponent.isInFrontOfWall = true
             } else {
-                val cellCeilingBottomY = (hitCyV + 1) * gridSize
+                val headX = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x + collisionComponent.rect.width * 0.5
+                val xr = (headX - hitCxV * gridSize).coerceIn(0.0, gridSize)
+                val slopeBottomVal = worldMapData.getCollisionSlopeBottom(hitCxV, hitCyV, xr)
+                val cellCeilingBottomY = (hitCyV + 1) * gridSize - slopeBottomVal
                 positionComponent.y = cellCeilingBottomY - positionComponent.offsetY - collisionComponent.rect.y
             }
             when (motionComponent.surfaceReactionY) {
@@ -584,7 +587,7 @@ class CollisionHandler(
                 val overlapsHorizontally = (cellRight > xPosInitialLeft + 0.001) && (cellLeft < xPosInitialRight - 0.001)
 
                 val isWall = isWallCell(cy, yPosInitialBottom)
-                val isCeiling = overlapsHorizontally && ((cy + 1) * gridSize <= yPosInitialTop + 1.0 || collisionComponent.isInSlopeTile || dySlope > 0.0)
+                val isCeiling = overlapsHorizontally && (cy * gridSize <= yPosInitialTop + 1.0)
                 val quad = getTileQuadPolygon(cx, cy, collisionIndex)
                 val quadEdges = arrayOf(
                     Pair(quad.p0, quad.p1), // Edge 0: Top / Sloped edge
@@ -624,12 +627,12 @@ class CollisionHandler(
                             val isVertEdge = (edgeIdx == 0 || edgeIdx == 2)
                             val isHorizEdge = (edgeIdx == 1 || edgeIdx == 3)
                             val isValidVertHit = (edgeIdx == 0 && (!isWall || collisionIndex != 1)) || (edgeIdx == 2 && isCeiling)
-                            if (isHorizEdge && t < minTX) {
+                            if (isHorizEdge && t <= minTX) {
                                 minTX = t
                                 hitHorizontal = true
                                 hitEdgeIndexH = edgeIdx
                             }
-                            if (isVertEdge && isValidVertHit && t < minTY) {
+                            if (isVertEdge && isValidVertHit && t <= minTY) {
                                 minTY = t
                                 hitVertical = true
                                 hitEdgeIndexV = edgeIdx
@@ -715,8 +718,14 @@ class CollisionHandler(
         for (cx in cxStart..cxEnd) {
             for (cy in (headCy - 1)..min(headCy, footCy - 1)) {
                 val collisionIndex = worldMapData.getCollisionIndex(cx, cy)
-                if (collisionIndex == 1) {
-                    val cellCeilingBottomY = (cy + 1) * gridSize
+                if (collisionIndex != 0) {
+                    val xrLeft = (xPosLeft - cx * gridSize).coerceIn(0.0, gridSize)
+                    val xrRight = (xPosRight - cx * gridSize).coerceIn(0.0, gridSize)
+                    val slopeBottomL = worldMapData.getCollisionSlopeBottom(cx, cy, xrLeft)
+                    val slopeBottomR = worldMapData.getCollisionSlopeBottom(cx, cy, xrRight)
+
+                    val maxSlopeBottom = max(slopeBottomL, slopeBottomR)
+                    val cellCeilingBottomY = (cy + 1) * gridSize - maxSlopeBottom
 
                     if (headY < cellCeilingBottomY - 0.001 && headY >= cy * gridSize) {
                         hitCeiling = true
