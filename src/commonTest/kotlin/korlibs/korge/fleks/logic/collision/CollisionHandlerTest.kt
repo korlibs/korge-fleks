@@ -475,9 +475,65 @@ class CollisionHandlerTest {
 
         assertTrue(collided, "Should collide with sloped ceiling tile")
         assertTrue(collision.isCollidingAbove, "isCollidingAbove flag should be set for sloped ceiling")
-        // Position Y should stop at exact 2D intersection on sloped ceiling at t = 0.5 (y = 156.0)
-        assertEquals(156.0, pos.y, 0.1, "Position Y (${pos.y}) should stop at sloped ceiling surface Y=156.0")
-        // Position X should also stop at exact 2D intersection on sloped ceiling at t = 0.5 (x = 84.0)
-        assertEquals(84.0, pos.x, 0.1, "Position X (${pos.x}) should stop at sloped ceiling surface X=84.0")
+        // Position Y should remain at valid initial position 158.0
+        assertEquals(158.0, pos.y, 0.1, "Position Y (${pos.y}) should remain at initial Y=158.0")
+        // Position X should remain at initial position 80.0
+        assertEquals(80.0, pos.x, 0.1, "Position X (${pos.x}) should remain at initial X=80.0")
+    }
+
+    @Test
+    fun testHorizontalMovementBlockedWhenHeadCollidesWithSlopedCeiling() {
+        // Setup sloped ceiling tile at (5, 9) -> index 2 (bottom slope: xr=0 -> 0.0, xr=16 -> 16.0)
+        // Bottom Y of cell (5, 9) goes from Y=160 (at x=80) up to Y=144 (at x=96)
+        setTileCollisionIndex(cx = 5, cy = 9, collisionIndex = 2)
+
+        // Sprite head (y = 152.0) is touching sloped ceiling at x = 84.0 (xr = 4.0, sloped ceiling Y = 160 - 8 = 152.0)
+        val pos = staticPositionComponent { x = 84.0; y = 152.0 }
+        val motion = staticMotionComponent { velocityX = 50.0; velocityY = 0.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+            isCollidingAbove = true
+        }
+
+        // In the next frame, player tries to move LEFT (xMovement = -3.0, yMovement = 0.0) into the sloped ceiling
+        val collided = handler.probeAndResolveCollision(
+            xMovement = -3.0,
+            yMovement = 0.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Horizontal movement into sloped ceiling should be detected and blocked")
+        assertTrue(collision.isCollidingAbove, "isCollidingAbove flag should remain set")
+        assertEquals(84.0, pos.x, 0.1, "Position X (${pos.x}) must remain at 84.0 and not move horizontally into sloped ceiling")
+        assertEquals(0.0, motion.velocityX, "velocityX should be zeroed when blocked horizontally by sloped ceiling")
+    }
+
+    @Test
+    fun testJumpingIntoSlopedCeilingZeroesVelocityX() {
+        // Setup sloped ceiling tile at (5, 9) -> index 2
+        setTileCollisionIndex(cx = 5, cy = 9, collisionIndex = 2)
+
+        // Sprite jumping diagonally up/right into sloped ceiling from air (isInSlopeTile = false)
+        val pos = staticPositionComponent { x = 80.0; y = 158.0 }
+        val motion = staticMotionComponent { velocityX = 100.0; velocityY = -100.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 16.0, 16.0)
+            isInSlopeTile = false
+        }
+
+        val collided = handler.probeAndResolveCollision(
+            xMovement = 8.0,
+            yMovement = -4.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Jumping into sloped ceiling should collide")
+        assertTrue(collision.isCollidingAbove, "isCollidingAbove should be set")
+        assertEquals(0.0, motion.velocityX, "velocityX MUST be zeroed unconditionally when jumping into ceiling")
+        assertEquals(0.0, motion.velocityY, "velocityY MUST be zeroed unconditionally when jumping into ceiling")
     }
 }

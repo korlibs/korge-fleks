@@ -139,7 +139,7 @@ class DebugRenderSystem(
                         debugCollisionShapesComponent.gridCells.forEach { cell -> drawGridCell(batch, cell, Colors.GREEN, cameraPosition) }
                         debugCollisionShapesComponent.ratioPositionsX.forEach { point -> drawRatioPoint(batch, point, Colors.RED, cameraPosition) }
                         debugCollisionShapesComponent.ratioPositionsY.forEach { point -> drawRatioPoint(batch, point, Colors.ORANGE, cameraPosition) }
-                        debugCollisionShapesComponent.ratioLines.forEach { line -> drawRatioLine(batch, line, Colors.YELLOW, cameraPosition) }
+                        debugCollisionShapesComponent.ratioLines.forEach { line -> drawRatioLine(batch, line, Colors.RED, cameraPosition) }
                     }
 
                     // Draw pivot point (zero-point for game object)
