@@ -33,10 +33,10 @@ internal class TweenSequenceComponentTest {
     private val views = Views(GameWindow())
 
     private val expectedWorld = configureWorld {
-//        addKorgeFleksInjectables(assetStore, gameState, playerInputState, views)
+        injectables { add("GameState", gameState) }
     }
     private val recreatedWorld = configureWorld {
-//        addKorgeFleksInjectables(assetStore, gameState, playerInputState, views)
+        injectables { add("GameState", gameState) }
     }
 
     @Test
@@ -66,15 +66,15 @@ internal class TweenSequenceComponentTest {
                         entityBlueprint = testEntityConfig.name
                         x = 10.2
                         y = 20.3
-                        target = Entity(43, 0u)
+                        target = Entity(43)
                     }
-                    deleteEntity { target = Entity(44, 0u) }
-                    tweenRgba { target = Entity(45, 0u) }
-                    tweenPosition { target = Entity(46, 0u) }
-                    tweenSprite { target = Entity(48, 0u) }
-                    tweenSwitchVisibility { target = Entity(49, 0u) }
-                    tweenSpawner { target = Entity(51, 0u) }
-                    tweenSound { target = Entity(52, 0u) }
+                    deleteEntity { target = Entity(44) }
+                    tweenRgba { target = Entity(45) }
+                    tweenPosition { target = Entity(46) }
+                    tweenSprite { target = Entity(48) }
+                    tweenSwitchVisibility { target = Entity(49) }
+                    tweenSpawner { target = Entity(51) }
+                    tweenSound { target = Entity(52) }
                 }
             }
             wait { duration = 3.2 }

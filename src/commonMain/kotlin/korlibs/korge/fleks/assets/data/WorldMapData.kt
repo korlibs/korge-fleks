@@ -68,8 +68,11 @@ class WorldMapData {
             else -> 0.0
         }
 
-    private fun slopeFct(index: Int, xr: Double): Double =
+    private fun slopeTopFct(index: Int, xr: Double): Double =
         when (index) {
+            1 -> tileSize.toDouble()          // Solid tile top surface is at height tileSize (16.0) from cell bottom
+            2 -> tileSize.toDouble()          // Right corner
+            3 -> tileSize.toDouble()          // Left corner
             4 -> 0.5 * xr                     // 0.0 ... 8.0   uphill 1-2
             5 -> 0.5 * xr + 8.0               // 8.0 ... 16.0  uphill 2-2
             6 -> -0.5 * xr + 16.0             // 16.0 ... 8.0  downhill 1-2
@@ -81,8 +84,16 @@ class WorldMapData {
             12 -> -0.333333 * xr + 10.666666  // downhill 2-3
             13 -> -0.333333 * xr + 5.333333   // downhill 3-3
 
-            else -> 0.0  // e.g. empty or solid tile have no slope value
+            else -> 0.0  // e.g. empty tile has no slope value
         }
+
+    private fun slopeBottomFct(index: Int, xr: Double): Double =
+        when (index) {
+            2 -> xr                           // 0.0 ... 16.0  right corner
+            3 -> -xr + 16.0                   // 16.0 ... 0.0  left corner
+            else -> 0.0
+        }
+
 
     // Internal tracing variables
     private var listOfEmptyTilesetErrorsLogged: MutableSet<Pair<String, Int>> = mutableSetOf()
@@ -149,7 +160,7 @@ class WorldMapData {
     }
 
     /**
-     * Get slope value for collision tile at cell position.
+     * Get top slope value for collision tile at cell position.
      * Position cannot get negative.
      *
      * @param cx Horizontal position in positive x direction (in cell coordinates)
@@ -157,36 +168,90 @@ class WorldMapData {
      * @param xr Sub-pixel offset inside the cell (0.0 to tileSize)
      * @param callback The collision slope height value and damp value are returned at the probed position through the callback.
      */
-    fun getCollisionSlope(cx: Int, cy: Int, xr: Double, callback: (slopeValue: Double, dampingValue: Double) -> Unit) {
+    fun getCollisionSlopeTop(cx: Int, cy: Int, xr: Double, callback: (slopeValue: Double, dampingValue: Double) -> Unit) {
         val collisionIndex = getCollisionIndex(cx, cy)
         if (collisionIndex != 0) {
-            callback(slopeFct(collisionIndex, xr), dampingFct(collisionIndex))
+            callback(slopeTopFct(collisionIndex, xr), dampingFct(collisionIndex))
         } else {
             callback(NO_COLLISION_SLOPE, 0.0)
         }
     }
 
     /**
-     * Check collision at cell position.
+     * Get top slope value for collision tile at cell position.
      * Position cannot get negative.
      *
-     * @param cx Horizontal position in cell coordinates
-     * @param cy Vertical position in cell coordinates
-     *
-     * @return Returns true if position has a solid collision tile attached otherwise false.
+     * @param cx Horizontal position in positive x direction (in cell coordinates)
+     * @param cy Vertical position in positive y direction (in cell coordinates)
+     * @param xr Sub-pixel offset inside the cell (0.0 to tileSize)
+     * @return collision top slope height value at the probed position.
      */
-    fun hasCollision(cx: Int, cy: Int): Boolean = getCollisionIndex(cx, cy) == 1
+    fun getCollisionSlopeTop(cx: Int, cy: Int, xr: Double): Double {
+        val collisionIndex = getCollisionIndex(cx, cy)
+        if (collisionIndex != 0) {
+            return slopeTopFct(collisionIndex, xr)
+        }
+        return NO_COLLISION_SLOPE
+    }
 
     /**
-     * Check if a point at world coordinates (x, y) collides with static level geometry.
+     * Get bottom slope value for collision tile at cell position.
+     * Position cannot get negative.
      *
-     * For solid tiles (collisionIndex == 1), any point inside the tile cell collides.
-     * For slope tiles (collisionIndex 4, 5, etc.), a point collides if its Y-coordinate
-     * is on or below the sloped ground surface inside the cell.
+     * @param cx Horizontal position in positive x direction (in cell coordinates)
+     * @param cy Vertical position in positive y direction (in cell coordinates)
+     * @param xr Sub-pixel offset inside the cell (0.0 to tileSize)
+     * @return collision bottom slope height value at the probed position.
+     */
+    fun getCollisionSlopeBottom(cx: Int, cy: Int, xr: Double): Double {
+        val collisionIndex = getCollisionIndex(cx, cy)
+        if (collisionIndex != 0) {
+            return slopeBottomFct(collisionIndex, xr)
+        }
+        return NO_COLLISION_SLOPE
+    }
+
+    /**
+     * Runs the callback for each cell located between the left, right, top, and bottom world coordinates
+     * where the collision index is not zero (i.e. non-empty collision tiles).
+     *
+     * @param left Left boundary in world coordinates (pixels)
+     * @param right Right boundary in world coordinates (pixels)
+     * @param top Top boundary in world coordinates (pixels)
+     * @param bottom Bottom boundary in world coordinates (pixels)
+     * @param callback Function called for each non-zero collision cell with its world position (x, y)
+     */
+    fun processCollision(
+        left: Double,
+        right: Double,
+        top: Double,
+        bottom: Double,
+        callback: (x: Double, y: Double) -> Unit
+    ) {
+        val tileSizeDouble = tileSize.toDouble()
+        val cxStart = (left / tileSizeDouble).toIntFloor()
+        val cxEnd = (right / tileSizeDouble).toIntFloor()
+        val cyStart = (top / tileSizeDouble).toIntFloor()
+        val cyEnd = (bottom / tileSizeDouble).toIntFloor()
+
+        for (cx in cxStart..cxEnd) {
+            for (cy in cyStart..cyEnd) {
+                val collisionIndex = getCollisionIndex(cx, cy)
+                if (collisionIndex != 0) {
+                    val x = cx * tileSizeDouble
+                    val y = cy * tileSizeDouble
+                    callback(x, y)
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks if a point at world coordinates (x, y) collides with static level geometry.
      *
      * @param x Horizontal position in world coordinates (in pixels)
      * @param y Vertical position in world coordinates (in pixels)
-     * @return True if the point intersects solid geometry or a slope tile surface; false otherwise.
+     * @return True if the point intersects solid geometry or a slope surface; false otherwise.
      */
     fun hasCollisionAtPoint(x: Double, y: Double): Boolean {
         if (x < 0.0 || y < 0.0) return false
@@ -197,18 +262,41 @@ class WorldMapData {
         val collisionIndex = getCollisionIndex(cx, cy)
         return when (collisionIndex) {
             0 -> false // Empty tile
-            1 -> true  // Solid tile (full block)
-            else -> {
-                val xr = x % tileSizeDouble
-                val slopeValue = slopeFct(collisionIndex, xr)
-                if (slopeValue <= NO_COLLISION_SLOPE) {
-                    false
-                } else {
-                    val ySurface = (cy + 1) * tileSizeDouble - slopeValue
-                    y >= ySurface
+            1 -> true  // Solid tile
+            else -> {  // Slope tile
+                val xr = (x - cx * tileSizeDouble).coerceIn(0.0, tileSizeDouble)
+                val slopeVal = slopeTopFct(collisionIndex, xr)
+                val ySurface = (cy + 1) * tileSizeDouble - slopeVal
+                y >= ySurface
+            }
+        }
+    }
+
+    /**
+     * Checks if a bounding box (left, top, right, bottom) collides with static level map geometry.
+     *
+     * @param left Left boundary in world coordinates
+     * @param right Right boundary in world coordinates
+     * @param top Top boundary in world coordinates
+     * @param bottom Bottom boundary in world coordinates
+     * @return True if any point or cell in the bounding box intersects level collision geometry.
+     */
+    fun hasCollisionInRect(left: Double, right: Double, top: Double, bottom: Double): Boolean {
+        var hit = false
+        processCollision(left, right, top, bottom) { cellX, cellY ->
+            val cx = (cellX / tileSize.toDouble()).toIntFloor()
+            val cy = (cellY / tileSize.toDouble()).toIntFloor()
+            val collisionIndex = getCollisionIndex(cx, cy)
+            if (collisionIndex == 1) {
+                hit = true
+            } else if (collisionIndex != 0) {
+                val midX = (left + right) * 0.5
+                if (hasCollisionAtPoint(midX, bottom) || hasCollisionAtPoint(left, bottom) || hasCollisionAtPoint(right, bottom)) {
+                    hit = true
                 }
             }
         }
+        return hit
     }
 
     /**

@@ -23,7 +23,6 @@ import korlibs.korge.fleks.systems.SpriteSystem
 import korlibs.korge.fleks.systems.addTweenEngineSystems
 import korlibs.korge.fleks.systems.collision.BehaviorAfterCollisionSystem
 import korlibs.korge.fleks.systems.collision.BehaviorSystem
-import korlibs.korge.fleks.systems.collision.BehaviorCollisionSystem
 import korlibs.korge.fleks.systems.collision.CollisionMoveSystem
 import korlibs.korge.view.Views
 
@@ -73,8 +72,7 @@ fun WorldConfiguration.addKorgeFleksSystems() {
         // Behavior system needs to be called after all other systems which can change the state (components)
         // of an entity (with Behavior component)
         add(BehaviorSystem())                // --> set motionComponent of entity
-//        add(BehaviorCollisionSystem())       // --> modify motionComponent of entity in case of collision and set positionComponent of entity
-        add(CollisionMoveSystem())
+        add(CollisionMoveSystem())           // --> modify motionComponent of entity in case of collision and set positionComponent of entity
         add(BehaviorAfterCollisionSystem())
 
         add(SoundSystem())
