@@ -215,8 +215,8 @@ class CollisionHandler(
         motionComponent: Motion,
         collisionComponent: Collision
     ): GroundSnapResult? {
-        // Projectiles (DESTROY reaction) move on pure 2D ray trajectories and should not ground-snap to tiles
-        if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY == Motion.DESTROY || motionComponent.surfaceReactionX == Motion.DESTROY) return null
+        // Ground proximity snap is ONLY for ground-walking entities, NOT projectiles (EXPLOSION_SLIDING, DESTROY, BOUNCE)
+        if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY != Motion.GROUND_WALKING || motionComponent.surfaceReactionX != Motion.GROUND_WALKING) return null
 
         val footYInitial = positionComponent.y + positionComponent.offsetY + collisionComponent.rect.y + collisionComponent.rect.height
         // Tiles above the entity's initial foot level cannot be ground floor tiles under feet
@@ -450,10 +450,13 @@ class CollisionHandler(
                 collisionComponent.slopeValue = slopeVal
 
                 // Lift/adjust entity Y position directly to the slope surface height based on selected foot corner
-                val isProjectile = motionComponent.surfaceReactionY == Motion.DESTROY || motionComponent.surfaceReactionX == Motion.DESTROY
+                val isProjectile = motionComponent.surfaceReactionY != Motion.GROUND_WALKING || motionComponent.surfaceReactionX != Motion.GROUND_WALKING
                 if (!isProjectile) {
                     val targetSlopeY = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
                     positionComponent.y = targetSlopeY
+                } else {
+                    // For projectiles hitting a slope along a 2D trajectory: scale X by allowedFractionY so X stops at exact 2D impact point
+                    positionComponent.x = xPosInitialLeft - positionComponent.offsetX - collisionComponent.rect.x + xMovement * allowedFractionY
                 }
 
                 collisionComponent.slopeSpeedFactor = if (isRunningUp) 0.8 else if (isRunningDown) 1.2 else 1.0
@@ -462,10 +465,13 @@ class CollisionHandler(
                 collisionComponent.slopeValue = NO_COLLISION_SLOPE
                 collisionComponent.slopeSpeedFactor = 1.0
 
-                val isProjectile = motionComponent.surfaceReactionY == Motion.DESTROY || motionComponent.surfaceReactionX == Motion.DESTROY
+                val isProjectile = motionComponent.surfaceReactionY != Motion.GROUND_WALKING || motionComponent.surfaceReactionX != Motion.GROUND_WALKING
                 if (!isProjectile) {
                     // Snap entity Y position directly to top of solid tile grid line
                     positionComponent.y = hitCyV * gridSize - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
+                } else {
+                    // For projectiles hitting a solid tile top along a 2D trajectory: scale X by allowedFractionY so X stops at exact 2D impact point
+                    positionComponent.x = xPosInitialLeft - positionComponent.offsetX - collisionComponent.rect.x + xMovement * allowedFractionY
                 }
             }
         }

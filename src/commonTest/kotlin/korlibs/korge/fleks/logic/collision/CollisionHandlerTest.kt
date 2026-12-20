@@ -5,6 +5,7 @@ import korlibs.image.bitmap.slice
 import korlibs.korge.fleks.assets.AssetStore
 import korlibs.korge.fleks.assets.data.gameObject.CollisionRect
 import korlibs.korge.fleks.components.Collision.Companion.staticCollisionComponent
+import korlibs.korge.fleks.components.Motion.Companion.EXPLOSION_SLIDING
 import korlibs.korge.fleks.components.Motion.Companion.GROUND_WALKING
 import korlibs.korge.fleks.components.Motion.Companion.staticMotionComponent
 import korlibs.korge.fleks.components.Position.Companion.staticPositionComponent
@@ -535,5 +536,40 @@ class CollisionHandlerTest {
         assertTrue(collision.isCollidingAbove, "isCollidingAbove should be set")
         assertEquals(0.0, motion.velocityX, "velocityX MUST be zeroed unconditionally when jumping into ceiling")
         assertEquals(0.0, motion.velocityY, "velocityY MUST be zeroed unconditionally when jumping into ceiling")
+    }
+
+    @Test
+    fun testExplosionSlidingShotProjectileImpactPointOnSlope() {
+        // Setup slope tile at (5, 10) -> x: [80..96], y: [160..176]. Slope index 4 (0 to 8px height, ground Y: 176 to 168).
+        setTileCollisionIndex(cx = 5, cy = 10, collisionIndex = 4)
+
+        // Shot projectile (EXPLOSION_SLIDING) at x = 70.0, y = 158.0 (feet at 166.0).
+        // Moves right (+12.0) and down (+6.0) towards slope.
+        val pos = staticPositionComponent { x = 70.0; y = 158.0 }
+        val motion = staticMotionComponent {
+            velocityX = 120.0
+            velocityY = 60.0
+            surfaceReactionX = EXPLOSION_SLIDING
+            surfaceReactionY = EXPLOSION_SLIDING
+        }
+        val collision = staticCollisionComponent {
+            rect = CollisionRect(0, 0, 8.0, 8.0)
+            isInSlopeTile = false
+        }
+
+        // Move right (+12.0) and down (+6.0).
+        val collided = handler.probeAndResolveCollision(
+            xMovement = 12.0,
+            yMovement = 6.0,
+            positionComponent = pos,
+            motionComponent = motion,
+            collisionComponent = collision
+        )
+
+        assertTrue(collided, "Shot projectile should collide with slope tile")
+        // Position Y must follow 2D ray vector (y = 158.0 + 6.0 * t), NOT snapped/pulled down early to slope height!
+        assertTrue(pos.y > 158.0, "Shot projectile Y (${pos.y}) should move down along its 2D trajectory")
+        // Position X must also be scaled by t (x = 70.0 + 12.0 * t_impact ~ 80.98), NOT 100% of xMovement (82.0)!
+        assertEquals(80.98, pos.x, 0.2, "Shot projectile X (${pos.x}) should stop at exact 2D trajectory impact point (~80.98), not move horizontally to 82.0")
     }
 }
