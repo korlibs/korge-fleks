@@ -41,6 +41,7 @@ import korlibs.korge.fleks.components.TouchInput
 import korlibs.korge.fleks.components.TweenProperty
 import korlibs.korge.fleks.components.TweenSequence
 import korlibs.korge.fleks.components.WorldChunk
+import korlibs.korge.fleks.components.data.Line
 import korlibs.korge.fleks.components.data.ListOfPoints
 import korlibs.korge.fleks.components.data.ParallaxPlane
 import korlibs.korge.fleks.components.data.Point
@@ -216,6 +217,7 @@ class SnapshotSerializer {
 
         // Register data classes used in components
         polymorphic(Poolable::class) {
+            subclass(Line::class)
             subclass(ListOfPoints::class)
             subclass(ListOfRxMsg::class)
             subclass(ParallaxPlane::class)

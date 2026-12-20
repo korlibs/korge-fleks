@@ -1,6 +1,9 @@
 package korlibs.korge.fleks.components
 
 import com.github.quillraven.fleks.*
+import korlibs.korge.fleks.components.data.Line
+import korlibs.korge.fleks.components.data.Line.Companion.cleanup
+import korlibs.korge.fleks.components.data.Line.Companion.init
 import korlibs.korge.fleks.components.data.ListOfPoints.Companion.cleanup
 import korlibs.korge.fleks.components.data.ListOfPoints.Companion.init
 import korlibs.korge.fleks.components.data.Point
@@ -19,7 +22,8 @@ import kotlinx.serialization.Serializable
 class DebugCollisionShapes private constructor(
     val gridCells: MutableList<Point> = mutableListOf(),
     val ratioPositionsX: MutableList<Point> = mutableListOf(),
-    val ratioPositionsY: MutableList<Point> = mutableListOf()
+    val ratioPositionsY: MutableList<Point> = mutableListOf(),
+    val ratioLines: MutableList<Line> = mutableListOf()
 ) : PoolableComponent<DebugCollisionShapes>() {
     // Init an existing component data instance with data from another component
     // This is used for component instances when they are a value property of another component
@@ -27,6 +31,7 @@ class DebugCollisionShapes private constructor(
         gridCells.init(from.gridCells)
         ratioPositionsX.init(from.ratioPositionsX)
         ratioPositionsY.init(from.ratioPositionsY)
+        ratioLines.init(from.ratioLines)
     }
 
     // Cleanup the component data instance manually
@@ -35,6 +40,7 @@ class DebugCollisionShapes private constructor(
         gridCells.cleanup()
         ratioPositionsX.cleanup()
         ratioPositionsY.cleanup()
+        ratioLines.cleanup()
     }
 
     override fun type() = DebugCollisionShapesComponent

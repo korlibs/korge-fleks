@@ -6,8 +6,7 @@ import korlibs.korge.fleks.components.DebugCollisionShapes
 import korlibs.korge.fleks.components.Motion
 import korlibs.korge.fleks.components.Position
 import korlibs.korge.fleks.utils.CollisionUtils.debugSaveGridCell
-import korlibs.korge.fleks.utils.CollisionUtils.debugSaveRatioPointX
-import korlibs.korge.fleks.utils.CollisionUtils.debugSaveRatioPointY
+import korlibs.korge.fleks.utils.CollisionUtils.debugSaveRatioLine
 import korlibs.math.toIntCeil
 import korlibs.math.toIntFloor
 import kotlin.math.abs
@@ -612,8 +611,11 @@ class CollisionHandler(
                     val s2x = corner.x + xMovement
                     val s2y = corner.y + effectiveYMovement
 
-                    debugShapesComponent?.let { debugSaveRatioPointY(it, s1x, s1y) }
-                    debugShapesComponent?.let { debugSaveRatioPointX(it, s2x, s2y) }
+//                    debugShapesComponent?.let { debugSaveRatioPointY(it, s1x, s1y) }
+//                    debugShapesComponent?.let { debugSaveRatioPointX(it, s2x, s2y) }
+                    // Draw line from s1 to s2 for debugging
+                    debugShapesComponent?.let { debugSaveRatioLine(it, s1x, s1y, s2x, s2y) }
+
 
                     for (edgeIdx in quadEdges.indices) {
                         if (shouldSkipEdge(
