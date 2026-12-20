@@ -457,8 +457,8 @@ class CollisionHandlerTest {
         // Bottom Y of cell (5, 9) goes from Y=160 (at x=80) up to Y=144 (at x=96)
         setTileCollisionIndex(cx = 5, cy = 9, collisionIndex = 2)
 
-        // Projectile or sprite moving up into sloped ceiling tile at x = 88.0 (xr = 8.0, sloped ceiling Y = 160 - 8 = 152.0)
-        val pos = staticPositionComponent { x = 80.0; y = 156.0 }
+        // Projectile or sprite moving up into sloped ceiling tile at x = 84.0 (xr = 4.0, sloped ceiling Y = 160 - 4 = 156.0)
+        val pos = staticPositionComponent { x = 80.0; y = 158.0 }
         val motion = staticMotionComponent { velocityX = 50.0; velocityY = -50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
@@ -475,5 +475,9 @@ class CollisionHandlerTest {
 
         assertTrue(collided, "Should collide with sloped ceiling tile")
         assertTrue(collision.isCollidingAbove, "isCollidingAbove flag should be set for sloped ceiling")
+        // Position Y should stop at exact 2D intersection on sloped ceiling at t = 0.5 (y = 156.0)
+        assertEquals(156.0, pos.y, 0.1, "Position Y (${pos.y}) should stop at sloped ceiling surface Y=156.0")
+        // Position X should also stop at exact 2D intersection on sloped ceiling at t = 0.5 (x = 84.0)
+        assertEquals(84.0, pos.x, 0.1, "Position X (${pos.x}) should stop at sloped ceiling surface X=84.0")
     }
 }

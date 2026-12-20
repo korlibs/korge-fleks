@@ -371,15 +371,23 @@ class CollisionHandler(
     ) {
         if (hitEdgeIndexV == 2) {
             collisionComponent.isCollidingAbove = true
-            collisionComponent.isGrounded = true
-            collisionComponent.isInSlopeTile = true
-            if (xMovement != 0.0) {
+            if (yMovement < 0.0) {
+                // Upward movement / jumping into ceiling: move along 2D trajectory by allowedFractionY for both X and Y
+                val allowedFractionY = max(0.0, minTY - safetyMargin)
+                positionComponent.x = xPosInitialLeft - positionComponent.offsetX - collisionComponent.rect.x + xMovement * allowedFractionY
+                positionComponent.y = yPosInitialTop - positionComponent.offsetY - collisionComponent.rect.y + yMovement * allowedFractionY
+                if (xMovement > 0.0) collisionComponent.right = true
+                if (xMovement < 0.0) collisionComponent.left = true
+                collisionComponent.isInFrontOfWall = true
+            } else if (xMovement != 0.0 && collisionComponent.isInSlopeTile) {
+                // Horizontal movement on ground slope under ceiling: revert to valid standing position
                 positionComponent.x = xPosInitialLeft - positionComponent.offsetX - collisionComponent.rect.x
                 positionComponent.y = yPosInitialTop - positionComponent.offsetY - collisionComponent.rect.y
                 if (xMovement > 0.0) collisionComponent.right = true
                 if (xMovement < 0.0) collisionComponent.left = true
                 collisionComponent.isInFrontOfWall = true
             } else {
+                // Stationary under ceiling: clamp Y position below ceiling slope at head center
                 val headX = positionComponent.x + positionComponent.offsetX + collisionComponent.rect.x + collisionComponent.rect.width * 0.5
                 val xr = (headX - hitCxV * gridSize).coerceIn(0.0, gridSize)
                 val slopeBottomVal = worldMapData.getCollisionSlopeBottom(hitCxV, hitCyV, xr)
@@ -389,7 +397,9 @@ class CollisionHandler(
             when (motionComponent.surfaceReactionY) {
                 Motion.GROUND_WALKING -> {
                     motionComponent.velocityY = 0.0
-                    motionComponent.velocityX = 0.0
+                    if (collisionComponent.isInSlopeTile) {
+                        motionComponent.velocityX = 0.0
+                    }
                 }
                 Motion.EXPLOSION_SLIDING -> {
                     motionComponent.velocityY *= 0.07
@@ -720,11 +730,13 @@ class CollisionHandler(
                 val collisionIndex = worldMapData.getCollisionIndex(cx, cy)
                 if (collisionIndex != 0) {
                     val xrLeft = (xPosLeft - cx * gridSize).coerceIn(0.0, gridSize)
+                    val xrCenter = ((xPosLeft + xPosRight) * 0.5 - cx * gridSize).coerceIn(0.0, gridSize)
                     val xrRight = (xPosRight - cx * gridSize).coerceIn(0.0, gridSize)
                     val slopeBottomL = worldMapData.getCollisionSlopeBottom(cx, cy, xrLeft)
+                    val slopeBottomC = worldMapData.getCollisionSlopeBottom(cx, cy, xrCenter)
                     val slopeBottomR = worldMapData.getCollisionSlopeBottom(cx, cy, xrRight)
 
-                    val maxSlopeBottom = max(slopeBottomL, slopeBottomR)
+                    val maxSlopeBottom = maxOf(slopeBottomL, slopeBottomC, slopeBottomR)
                     val cellCeilingBottomY = (cy + 1) * gridSize - maxSlopeBottom
 
                     if (headY < cellCeilingBottomY - 0.001 && headY >= cy * gridSize) {
@@ -739,8 +751,6 @@ class CollisionHandler(
 
         if (hitCeiling) {
             collisionComponent.isCollidingAbove = true
-            collisionComponent.isGrounded = true
-            collisionComponent.isInSlopeTile = true
 
             if (xMovement != 0.0) {
                 // Revert movement so entity does not creep into the ceiling wedge
