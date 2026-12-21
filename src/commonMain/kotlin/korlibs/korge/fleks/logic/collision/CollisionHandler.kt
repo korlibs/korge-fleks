@@ -558,6 +558,17 @@ class CollisionHandler(
             isInSlopeTile = collisionComponent.isInSlopeTile
         )
 
+        // Draw line from s1 to s2 for debugging
+        debugShapesComponent?.let {
+            corners.forEach { corner ->
+                val s1x = corner.x
+                val s1y = corner.y
+                val s2x = corner.x + xMovement
+                val s2y = corner.y + effectiveYMovement
+                debugSaveRatioLine(it, s1x, s1y, s2x, s2y)
+            }
+        }
+
         var minTX = 1.0
         var minTY = 1.0
         var hitHorizontal = false
@@ -618,12 +629,6 @@ class CollisionHandler(
                     val s1y = corner.y
                     val s2x = corner.x + xMovement
                     val s2y = corner.y + effectiveYMovement
-
-//                    debugShapesComponent?.let { debugSaveRatioPointY(it, s1x, s1y) }
-//                    debugShapesComponent?.let { debugSaveRatioPointX(it, s2x, s2y) }
-                    // Draw line from s1 to s2 for debugging
-                    debugShapesComponent?.let { debugSaveRatioLine(it, s1x, s1y, s2x, s2y) }
-
 
                     for (edgeIdx in quadEdges.indices) {
                         if (shouldSkipEdge(
