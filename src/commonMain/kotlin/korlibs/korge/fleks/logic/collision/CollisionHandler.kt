@@ -216,7 +216,7 @@ class CollisionHandler(
         collisionComponent: Collision
     ): GroundSnapResult? {
         // Ground proximity snap is ONLY for ground-walking entities, NOT projectiles (EXPLOSION_SLIDING, DESTROY, BOUNCE)
-        if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY != Motion.GROUND_WALKING || motionComponent.surfaceReactionX != Motion.GROUND_WALKING) return null
+        if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY != Motion.WALKING || motionComponent.surfaceReactionX != Motion.STOP) return null
 
         val footYInitial = positionComponent.y + positionComponent.offsetY + collisionComponent.rect.y + collisionComponent.rect.height
         // Tiles above the entity's initial foot level cannot be ground floor tiles under feet
@@ -340,13 +340,12 @@ class CollisionHandler(
         collisionComponent.isInFrontOfWall = collisionComponent.left || collisionComponent.right
 
         when (motionComponent.surfaceReactionX) {
-            Motion.GROUND_WALKING -> motionComponent.velocityX = 0.0
+            Motion.STOP -> motionComponent.velocityX = 0.0
             Motion.EXPLOSION_SLIDING ->{
                 motionComponent.velocityY *= 0.07
                 motionComponent.velocityX *= 0.1
             }
             Motion.BOUNCE -> motionComponent.velocityX *= -1.0
-            Motion.DESTROY -> motionComponent.velocityX = 0.0
         }
     }
 
@@ -402,16 +401,13 @@ class CollisionHandler(
                 positionComponent.y = cellCeilingBottomY - positionComponent.offsetY - collisionComponent.rect.y
             }
             when (motionComponent.surfaceReactionY) {
-                Motion.GROUND_WALKING -> {
-                    motionComponent.velocityY = 0.0
-                    motionComponent.velocityX = 0.0
-                }
+                Motion.WALKING -> motionComponent.velocityY = 0.0
+                Motion.STOP -> motionComponent.velocityY = 0.0
                 Motion.EXPLOSION_SLIDING -> {
                     motionComponent.velocityY *= 0.07
                     motionComponent.velocityX *= 0.1
                 }
                 Motion.BOUNCE -> motionComponent.velocityY *= -1.0
-                Motion.DESTROY -> motionComponent.velocityY = 0.0
             }
             return
         }
@@ -450,7 +446,7 @@ class CollisionHandler(
                 collisionComponent.slopeValue = slopeVal
 
                 // Lift/adjust entity Y position directly to the slope surface height based on selected foot corner
-                val isProjectile = motionComponent.surfaceReactionY != Motion.GROUND_WALKING || motionComponent.surfaceReactionX != Motion.GROUND_WALKING
+                val isProjectile = motionComponent.surfaceReactionY != Motion.WALKING || motionComponent.surfaceReactionX != Motion.STOP
                 if (!isProjectile) {
                     val targetSlopeY = (hitCyV + 1) * gridSize - collisionComponent.slopeValue - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
                     positionComponent.y = targetSlopeY
@@ -465,7 +461,7 @@ class CollisionHandler(
                 collisionComponent.slopeValue = NO_COLLISION_SLOPE
                 collisionComponent.slopeSpeedFactor = 1.0
 
-                val isProjectile = motionComponent.surfaceReactionY != Motion.GROUND_WALKING || motionComponent.surfaceReactionX != Motion.GROUND_WALKING
+                val isProjectile = motionComponent.surfaceReactionY != Motion.WALKING || motionComponent.surfaceReactionX != Motion.STOP
                 if (!isProjectile) {
                     // Snap entity Y position directly to top of solid tile grid line
                     positionComponent.y = hitCyV * gridSize - positionComponent.offsetY - collisionComponent.rect.y - collisionComponent.rect.height
@@ -481,13 +477,13 @@ class CollisionHandler(
         }
 
         when (motionComponent.surfaceReactionY) {
-            Motion.GROUND_WALKING -> motionComponent.velocityY = 0.0
+            Motion.WALKING -> motionComponent.velocityY = 0.0
+            Motion.STOP -> motionComponent.velocityY = 0.0
             Motion.EXPLOSION_SLIDING -> {
                 motionComponent.velocityY *= 0.07
                 motionComponent.velocityX *= 0.1
             }
             Motion.BOUNCE -> motionComponent.velocityY *= -1.0
-            Motion.DESTROY -> motionComponent.velocityY = 0.0
         }
     }
 
@@ -714,7 +710,7 @@ class CollisionHandler(
      * - Restores [positionComponent.x] and [positionComponent.y] if horizontal movement pushed the entity into the ceiling wedge.
      * - Clamps [positionComponent.y] to the bottom of the lowest colliding ceiling tile when stationary.
      * - Sets [collisionComponent.isCollidingAbove] = true.
-     * - Stops horizontal and vertical velocity for GROUND_WALKING so the entity does not squeeze into the ceiling wedge.
+     * - Stops horizontal and vertical velocity for WALKING so the entity does not squeeze into the ceiling wedge.
      * - Returns true.
      */
     internal fun checkCeilingCollisionOnSlope(
@@ -778,16 +774,16 @@ class CollisionHandler(
             }
 
             when (motionComponent.surfaceReactionY) {
-                Motion.GROUND_WALKING -> {
+                Motion.WALKING -> {
                     motionComponent.velocityY = 0.0
-                    motionComponent.velocityX = 0.0
+                    motionComponent.velocityX = 0.0  // Stop horizontal movement
                 }
+                Motion.STOP -> motionComponent.velocityY = 0.0
                 Motion.EXPLOSION_SLIDING -> {
                     motionComponent.velocityY *= 0.07
                     motionComponent.velocityX *= 0.1
                 }
                 Motion.BOUNCE -> motionComponent.velocityY *= -1.0
-                Motion.DESTROY -> motionComponent.velocityY = 0.0
             }
             return true
         }

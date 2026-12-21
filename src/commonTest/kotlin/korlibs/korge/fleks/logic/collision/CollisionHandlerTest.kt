@@ -6,7 +6,7 @@ import korlibs.korge.fleks.assets.AssetStore
 import korlibs.korge.fleks.assets.data.gameObject.CollisionRect
 import korlibs.korge.fleks.components.Collision.Companion.staticCollisionComponent
 import korlibs.korge.fleks.components.Motion.Companion.EXPLOSION_SLIDING
-import korlibs.korge.fleks.components.Motion.Companion.GROUND_WALKING
+import korlibs.korge.fleks.components.Motion.Companion.WALKING
 import korlibs.korge.fleks.components.Motion.Companion.staticMotionComponent
 import korlibs.korge.fleks.components.Position.Companion.staticPositionComponent
 import kotlin.test.BeforeTest
@@ -163,7 +163,7 @@ class CollisionHandlerTest {
     @Test
     fun testApplyHorizontalResolution() {
         val pos = staticPositionComponent { x = 100.0; y = 100.0 }
-        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = WALKING }
         val collision = staticCollisionComponent {}
 
         handler.applyHorizontalResolution(
@@ -186,7 +186,7 @@ class CollisionHandlerTest {
     @Test
     fun testApplyVerticalResolutionSolidFloor() {
         val pos = staticPositionComponent { x = 100.0; y = 140.0; offsetY = 0.0 }
-        val motion = staticMotionComponent { velocityY = 50.0; surfaceReactionY = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityY = 50.0; surfaceReactionY = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
         }
@@ -251,7 +251,7 @@ class CollisionHandlerTest {
         // Sprite bounding box: width = 16, height = 16.
         // Top = 145.5, Bottom = 161.5, Left = 98.0, Right = 114.0
         val pos = staticPositionComponent { x = 98.0; y = 145.5 }
-        val motion = staticMotionComponent { velocityX = -50.0; surfaceReactionX = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = -50.0; surfaceReactionX = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
             isInSlopeTile = false
@@ -290,7 +290,7 @@ class CollisionHandlerTest {
         // Head Y = 168.0 - 16.0 = 152.0.
         // Ceiling bottom is at y = 160.0.
         val pos = staticPositionComponent { x = 80.0; y = 144.0 }
-        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = WALKING; surfaceReactionY = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
             isInSlopeTile = true
@@ -359,7 +359,7 @@ class CollisionHandlerTest {
 
         // Player standing on flat ground at x = 70.0 (feet at y = 176.0, height = 16) -> pos.y = 160.0
         val pos = staticPositionComponent { x = 70.0; y = 160.0 }
-        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = WALKING; surfaceReactionY = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
             isInSlopeTile = false
@@ -399,7 +399,7 @@ class CollisionHandlerTest {
         // Slope height at xr = 10.0 in tile 6 is 0.5 * 10 + 8 = 13.0. Ground Y = 176 - 13 = 163.0.
         // Target pos.y should be 163.0 - 16 = 147.0 (feet Y = 163.0, height = 13.0).
         val pos = staticPositionComponent { x = 90.0; y = 152.0 }
-        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = WALKING; surfaceReactionY = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
             isInSlopeTile = true
@@ -432,7 +432,7 @@ class CollisionHandlerTest {
 
         // Player at x = 90.0 (spanning x: 90..106, right foot is at x = 106.0 inside solid tile 6 at cx = 6)
         val pos = staticPositionComponent { x = 90.0; y = 144.0 }
-        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = 50.0; surfaceReactionX = WALKING; surfaceReactionY = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
             isInSlopeTile = true
@@ -460,7 +460,7 @@ class CollisionHandlerTest {
 
         // Projectile or sprite moving up into sloped ceiling tile at x = 84.0 (xr = 4.0, sloped ceiling Y = 160 - 4 = 156.0)
         val pos = staticPositionComponent { x = 80.0; y = 158.0 }
-        val motion = staticMotionComponent { velocityX = 50.0; velocityY = -50.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = 50.0; velocityY = -50.0; surfaceReactionX = WALKING; surfaceReactionY = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
             isInSlopeTile = true
@@ -490,7 +490,7 @@ class CollisionHandlerTest {
 
         // Sprite head (y = 152.0) is touching sloped ceiling at x = 84.0 (xr = 4.0, sloped ceiling Y = 160 - 8 = 152.0)
         val pos = staticPositionComponent { x = 84.0; y = 152.0 }
-        val motion = staticMotionComponent { velocityX = 50.0; velocityY = 0.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = 50.0; velocityY = 0.0; surfaceReactionX = WALKING; surfaceReactionY = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
             isCollidingAbove = true
@@ -518,7 +518,7 @@ class CollisionHandlerTest {
 
         // Sprite jumping diagonally up/right into sloped ceiling from air (isInSlopeTile = false)
         val pos = staticPositionComponent { x = 80.0; y = 158.0 }
-        val motion = staticMotionComponent { velocityX = 100.0; velocityY = -100.0; surfaceReactionX = GROUND_WALKING; surfaceReactionY = GROUND_WALKING }
+        val motion = staticMotionComponent { velocityX = 100.0; velocityY = -100.0; surfaceReactionX = WALKING; surfaceReactionY = WALKING }
         val collision = staticCollisionComponent {
             rect = CollisionRect(0, 0, 16.0, 16.0)
             isInSlopeTile = false

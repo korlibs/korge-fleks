@@ -6,9 +6,6 @@ import korlibs.image.bitmap.slice
 import korlibs.korge.fleks.assets.data.gameObject.CollisionRect
 import korlibs.korge.fleks.components.Collision.Companion.staticCollisionComponent
 import korlibs.korge.fleks.components.DebugCollisionShapes
-import korlibs.korge.fleks.components.Motion.Companion.BOUNCE
-import korlibs.korge.fleks.components.Motion.Companion.EXPLOSION_SLIDING
-import korlibs.korge.fleks.components.Motion.Companion.GROUND_WALKING
 import korlibs.korge.fleks.components.Motion.Companion.staticMotionComponent
 import korlibs.korge.fleks.components.Position
 import korlibs.korge.fleks.components.Position.Companion.staticPositionComponent
