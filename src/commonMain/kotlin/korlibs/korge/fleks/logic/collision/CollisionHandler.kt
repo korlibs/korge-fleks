@@ -215,8 +215,8 @@ class CollisionHandler(
         motionComponent: Motion,
         collisionComponent: Collision
     ): GroundSnapResult? {
-        // Ground proximity snap is ONLY for ground-walking entities, NOT projectiles (EXPLOSION_SLIDING, DESTROY, BOUNCE)
-        if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY != Motion.WALKING || motionComponent.surfaceReactionX != Motion.STOP) return null
+        // Ground proximity snap is ONLY for ground-walking entities (surfaceReactionY == Motion.WALKING)
+        if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY != Motion.WALKING) return null
 
         val footYInitial = positionComponent.y + positionComponent.offsetY + collisionComponent.rect.y + collisionComponent.rect.height
         // Tiles above the entity's initial foot level cannot be ground floor tiles under feet
@@ -773,18 +773,8 @@ class CollisionHandler(
                 positionComponent.y = maxCeilingBottomY - positionComponent.offsetY - collisionComponent.rect.y
             }
 
-            when (motionComponent.surfaceReactionY) {
-                Motion.WALKING -> {
-                    motionComponent.velocityY = 0.0
-                    motionComponent.velocityX = 0.0  // Stop horizontal movement
-                }
-                Motion.STOP -> motionComponent.velocityY = 0.0
-                Motion.EXPLOSION_SLIDING -> {
-                    motionComponent.velocityY *= 0.07
-                    motionComponent.velocityX *= 0.1
-                }
-                Motion.BOUNCE -> motionComponent.velocityY *= -1.0
-            }
+            motionComponent.velocityY = 0.0
+            motionComponent.velocityX = 0.0
             return true
         }
         return false
