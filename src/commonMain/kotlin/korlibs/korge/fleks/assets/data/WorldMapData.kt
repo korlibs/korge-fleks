@@ -58,12 +58,14 @@ class WorldMapData {
             5 -> 0.4  // uphill 2-2
             6 -> 0.4  // downhill 1-2
             7 -> 0.4  // downhill 2-2
-            8 -> 0.2  // uphill 1-3
-            9 -> 0.2  // uphill 2-3
-            10 -> 0.2  // uphill 3-3
-            11 -> 0.2  // downhill 1-3
-            12 -> 0.2  // downhill 2-3
-            13 -> 0.2  // downhill 3-3
+
+// 3 tile slopes are not yet drawn, let's see if we will ever support them
+//            8 -> 0.2  // uphill 1-3
+//            9 -> 0.2  // uphill 2-3
+//            10 -> 0.2  // uphill 3-3
+//            11 -> 0.2  // downhill 1-3
+//            12 -> 0.2  // downhill 2-3
+//            13 -> 0.2  // downhill 3-3
 
             else -> 0.0
         }
@@ -77,12 +79,14 @@ class WorldMapData {
             5 -> 0.5 * xr + 8.0               // 8.0 ... 16.0  uphill 2-2
             6 -> -0.5 * xr + 16.0             // 16.0 ... 8.0  downhill 1-2
             7 -> -0.5 * xr + 8.0              // 8.0 ... 0.0   downhill 2-2
-            8 -> 0.333333 * xr                // 0.0 ... 5.3   uphill 1-3
-            9 -> 0.333333 * xr + 5.333333     // 5.3 ... 10.6  uphill 2-3
-            10 -> 0.333333 * xr + 10.666666   // uphill 3-3
-            11 -> -0.333333 * xr + 16.0       // downhill 1-3
-            12 -> -0.333333 * xr + 10.666666  // downhill 2-3
-            13 -> -0.333333 * xr + 5.333333   // downhill 3-3
+
+// 3 tile slopes are not yet drawn, let's see if we will ever support them
+//            8 -> 0.333333 * xr                // 0.0 ... 5.3   uphill 1-3
+//            9 -> 0.333333 * xr + 5.333333     // 5.3 ... 10.6  uphill 2-3
+//            10 -> 0.333333 * xr + 10.666666   // uphill 3-3
+//            11 -> -0.333333 * xr + 16.0       // downhill 1-3
+//            12 -> -0.333333 * xr + 10.666666  // downhill 2-3
+//            13 -> -0.333333 * xr + 5.333333   // downhill 3-3
 
             else -> 0.0  // e.g. empty tile has no slope value
         }
@@ -91,6 +95,7 @@ class WorldMapData {
         when (index) {
             2 -> xr                           // 0.0 ... 16.0  right corner
             3 -> -xr + 16.0                   // 16.0 ... 0.0  left corner
+
             else -> 0.0
         }
 

@@ -151,6 +151,7 @@ open class CollisionMoveSystem : IteratingSystem(
             positionComponent,
             motionComponent,
             collisionComponent,
+            wasGroundedLastFrame,
             debugShapesComponent
         )
     }

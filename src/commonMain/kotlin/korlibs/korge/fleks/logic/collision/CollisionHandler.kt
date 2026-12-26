@@ -213,7 +213,8 @@ class CollisionHandler(
         yMovement: Double,
         positionComponent: Position,
         motionComponent: Motion,
-        collisionComponent: Collision
+        collisionComponent: Collision,
+        wasGroundedLastFrame: Boolean
     ): GroundSnapResult? {
         // Ground proximity snap is ONLY for ground-walking entities (surfaceReactionY == Motion.WALKING)
         if (yMovement < 0.0 || collisionIndex == 0 || motionComponent.surfaceReactionY != Motion.WALKING) return null
@@ -238,7 +239,7 @@ class CollisionHandler(
         val footYMoved = footYInitial + yMovement
 
         if (collisionIndex != 1) {
-            if (footXMoved >= cellLeft - 1.0 && footXMoved <= cellRight + 1.0) {
+            if (footXMoved >= cellLeft - 1.0 && footXMoved <= cellRight + 1.0 && wasGroundedLastFrame) {
                 val xr = (footXMoved - cellLeft).coerceIn(0.0, gridSize)
                 var slopeVal = NO_COLLISION_SLOPE
                 worldMapData.getCollisionSlopeTop(cx, cy, xr) { s, _ -> slopeVal = s }
@@ -505,6 +506,7 @@ class CollisionHandler(
         positionComponent: Position,
         motionComponent: Motion,
         collisionComponent: Collision,
+        wasGroundedLastFrame: Boolean,
         debugShapesComponent: DebugCollisionShapes? = null
     ): Boolean {
         if (xMovement == 0.0 && yMovement == 0.0) return false
@@ -591,7 +593,8 @@ class CollisionHandler(
 
                 val snapResult = checkGroundProximitySnap(
                     cx, cy, collisionIndex, xMovement, yMovement,
-                    positionComponent, motionComponent, collisionComponent
+                    positionComponent, motionComponent, collisionComponent,
+                    wasGroundedLastFrame = wasGroundedLastFrame
                 )
                 if (snapResult != null) {
                     val isCurrentSlope = hitCollisionIndexV != 1 && hitCollisionIndexV != 0
