@@ -658,12 +658,36 @@ class CollisionHandler(
                                 hitEdgeIndexH = edgeIdx
                             }
                             if (isVertEdge && isValidVertHit && t <= minTY) {
-                                minTY = t
-                                hitVertical = true
-                                hitEdgeIndexV = edgeIdx
-                                hitCollisionIndexV = collisionIndex
-                                hitCxV = cx
-                                hitCyV = cy
+                                var takeHit = false
+                                if (t < minTY) {
+                                    takeHit = true
+                                } else {
+                                    val footXForCell = if (xMovement >= 0.0) xPosInitialRight + xMovement else xPosInitialLeft + xMovement
+                                    val targetFootCx = (footXForCell / gridSize).toIntFloor()
+                                    val isNewTarget = cx == targetFootCx
+                                    val isOldTarget = hitCxV == targetFootCx
+
+                                    if (isNewTarget && !isOldTarget) {
+                                        takeHit = true
+                                    } else if (isNewTarget == isOldTarget) {
+                                        if (cy < hitCyV && edgeIdx == 0) {
+                                            takeHit = true
+                                        } else if (cy > hitCyV && edgeIdx == 2) {
+                                            takeHit = true
+                                        } else if (cy == hitCyV && collisionIndex != 1 && hitCollisionIndexV == 1) {
+                                            takeHit = true
+                                        }
+                                    }
+                                }
+
+                                if (takeHit) {
+                                    minTY = t
+                                    hitVertical = true
+                                    hitEdgeIndexV = edgeIdx
+                                    hitCollisionIndexV = collisionIndex
+                                    hitCxV = cx
+                                    hitCyV = cy
+                                }
                             }
                         }
                     }
