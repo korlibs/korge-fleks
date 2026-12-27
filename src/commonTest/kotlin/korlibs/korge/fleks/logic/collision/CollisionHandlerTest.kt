@@ -218,7 +218,7 @@ class CollisionHandlerTest {
         val motion = staticMotionComponent {}
         val collision = staticCollisionComponent {}
 
-        val result = handler.probeAndResolveCollision(0.0, 0.0, pos, motion, collision)
+        val result = handler.probeAndResolveCollision(0.0, 0.0, pos, motion, collision, true)
         assertFalse(result, "Zero movement should return false and not resolve")
     }
 
@@ -264,7 +264,8 @@ class CollisionHandlerTest {
             yMovement = 0.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Should collide horizontally against right edge of platform")
@@ -307,7 +308,8 @@ class CollisionHandlerTest {
             yMovement = 0.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Should collide with ceiling above when walking up slope into ceiling")
@@ -342,7 +344,8 @@ class CollisionHandlerTest {
             yMovement = 32.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Diagonal projectile should collide with slope tile")
@@ -372,7 +375,8 @@ class CollisionHandlerTest {
             yMovement = 0.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Player walking right should collide/ground-snap onto slope tile")
@@ -411,7 +415,8 @@ class CollisionHandlerTest {
             yMovement = 0.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Player on multi-tile slope transition should collide with slope")
@@ -444,7 +449,8 @@ class CollisionHandlerTest {
             yMovement = 0.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Player transitioning from top of slope to solid tile should collide")
@@ -472,7 +478,8 @@ class CollisionHandlerTest {
             yMovement = -4.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Should collide with sloped ceiling tile")
@@ -503,7 +510,8 @@ class CollisionHandlerTest {
             yMovement = 0.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Horizontal movement into sloped ceiling should be detected and blocked")
@@ -530,7 +538,8 @@ class CollisionHandlerTest {
             yMovement = -4.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Jumping into sloped ceiling should collide")
@@ -564,7 +573,8 @@ class CollisionHandlerTest {
             yMovement = 6.0,
             positionComponent = pos,
             motionComponent = motion,
-            collisionComponent = collision
+            collisionComponent = collision,
+            wasGroundedLastFrame = true
         )
 
         assertTrue(collided, "Shot projectile should collide with slope tile")
