@@ -293,6 +293,7 @@ class CollisionHandler(
         yPosInitialTop: Double,
         yPosInitialBottom: Double,
         yMovement: Double,
+        xMovement: Double,
         isInSlopeTile: Boolean
     ): Boolean {
         val isHorizEdge = (edgeIdx == 1 || edgeIdx == 3)
@@ -300,8 +301,23 @@ class CollisionHandler(
         // Skip vertical side edges (Edge 1 & 3) for slope tiles (slopes are ground ramps, not walls)
         if (isHorizEdge && collisionIndex != 1) return true
 
-        // Skip vertical side edges (Edge 1 & 3) if the cell is not a wall
-        if (isHorizEdge && !isWall) return true
+        if (isHorizEdge) {
+            // Direction checks: only hit walls facing the movement direction
+            if (edgeIdx == 1 && xMovement >= 0.0) return true
+            if (edgeIdx == 3 && xMovement <= 0.0) return true
+
+            // Skip vertical side edges if the cell is not a wall,
+            // EXCEPT if it's an exposed wall (adjacent cell is empty).
+            // This prevents toe stubbing on internal seams while allowing collisions with cliff walls.
+            if (!isWall) {
+                val isExposed = if (edgeIdx == 1) {
+                    worldMapData.getCollisionIndex(cx + 1, cy) == 0
+                } else { // edgeIdx == 3
+                    worldMapData.getCollisionIndex(cx - 1, cy) == 0
+                }
+                if (!isExposed) return true
+            }
+        }
 
         // Skip vertical side edges (Edge 1 & 3) ONLY when standing on a slope tile AND probe point is at feet AND tile is an open platform top (air above) OR a slope above AND platform top is near foot level
         val maxStepUp = if (isInSlopeTile) 3.5 else 0.0
@@ -645,6 +661,7 @@ class CollisionHandler(
                                 yPosInitialTop = yPosInitialTop,
                                 yPosInitialBottom = yPosInitialBottom,
                                 yMovement = yMovement,
+                                xMovement = xMovement,
                                 isInSlopeTile = collisionComponent.isInSlopeTile
                             )
                         ) continue
