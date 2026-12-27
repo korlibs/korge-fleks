@@ -288,12 +288,15 @@ class CollisionHandler(
         edgeIdx: Int,
         collisionIndex: Int,
         isWall: Boolean,
+        cornerX: Double,
         s1y: Double,
         cornerY: Double,
         yPosInitialTop: Double,
         yPosInitialBottom: Double,
         yMovement: Double,
         xMovement: Double,
+        xPosInitialLeft: Double,
+        xPosInitialRight: Double,
         isInSlopeTile: Boolean
     ): Boolean {
         val isHorizEdge = (edgeIdx == 1 || edgeIdx == 3)
@@ -305,6 +308,18 @@ class CollisionHandler(
             // Direction checks: only hit walls facing the movement direction
             if (edgeIdx == 1 && xMovement >= 0.0) return true
             if (edgeIdx == 3 && xMovement <= 0.0) return true
+
+            // Only the leading edge of the sprite should collide with horizontal walls.
+            // If this sampling point is not on the leading vertical edge, skip it.
+            // This prevents trailing/middle bottom points from getting stuck on exposed cliff edges when walking back onto the platform.
+            val isLeadingPoint = if (xMovement < 0.0) {
+                abs(cornerX - xPosInitialLeft) < 0.001
+            } else if (xMovement > 0.0) {
+                abs(cornerX - xPosInitialRight) < 0.001
+            } else {
+                false
+            }
+            if (!isLeadingPoint) return true
 
             // Skip vertical side edges if the cell is not a wall,
             // EXCEPT if it's an exposed wall (adjacent cell is empty).
@@ -656,12 +671,15 @@ class CollisionHandler(
                                 edgeIdx = edgeIdx,
                                 collisionIndex = collisionIndex,
                                 isWall = isWall,
+                                cornerX = corner.x,
                                 s1y = s1y,
                                 cornerY = corner.y,
                                 yPosInitialTop = yPosInitialTop,
                                 yPosInitialBottom = yPosInitialBottom,
                                 yMovement = yMovement,
                                 xMovement = xMovement,
+                                xPosInitialLeft = xPosInitialLeft,
+                                xPosInitialRight = xPosInitialRight,
                                 isInSlopeTile = collisionComponent.isInSlopeTile
                             )
                         ) continue
