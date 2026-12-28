@@ -4,7 +4,6 @@ import com.github.quillraven.fleks.Fixed
 import com.github.quillraven.fleks.IntervalSystem
 import korlibs.io.async.launchAsap
 import korlibs.korge.fleks.assets.AssetStore
-import korlibs.korge.fleks.assets.data.WorldMapData.ViewPortPosition
 import korlibs.korge.fleks.components.WorldMap
 import korlibs.korge.fleks.components.Position.Companion.PositionComponent
 import korlibs.korge.fleks.components.WorldChunk.Companion.WorldChunkComponent
@@ -36,6 +35,10 @@ class WorldChunkSystem : IntervalSystem(
     private val views = world.inject<Views>("Views")
 
     private val entityFamily = world.family { all(PositionComponent, WorldChunkComponent) }
+
+    internal enum class ViewPortPosition {
+        TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT
+    }
 
     override fun onTick() = with(world) {
         // Get main camera position or exit if it does not exist

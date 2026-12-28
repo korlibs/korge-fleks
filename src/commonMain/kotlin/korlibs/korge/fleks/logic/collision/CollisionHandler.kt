@@ -1,6 +1,7 @@
 package korlibs.korge.fleks.logic.collision
 
 import korlibs.korge.fleks.assets.data.WorldMapData
+import korlibs.korge.fleks.assets.data.WorldMapData.Companion.NO_COLLISION_SLOPE
 import korlibs.korge.fleks.components.Collision
 import korlibs.korge.fleks.components.DebugCollisionShapes
 import korlibs.korge.fleks.components.Motion
@@ -12,8 +13,6 @@ import korlibs.math.toIntFloor
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-
-const val NO_COLLISION_SLOPE = 0.0
 
 /**
  * This class handles collision detection for the game. It probes horizontally and vertically for collision
@@ -39,39 +38,34 @@ const val NO_COLLISION_SLOPE = 0.0
  *    - If an intersection is found, the object is moved directly in the 2D direction by the calculated
  *      factor (positionComponent.x += xMovement * allowedFraction,
  *      positionComponent.y += yMovement * allowedFraction).
- */
-
-/**
- * Helper 2D Point structure for quad polygon geometry.
- */
-internal data class Point2D(val x: Double, val y: Double)
-
-/**
- * 4-vertex polygon structure representing a level tile's collision shape.
- */
-internal data class QuadPolygon(val p0: Point2D, val p1: Point2D, val p2: Point2D, val p3: Point2D)
-
-/**
- * Result data class for ground proximity snap checks.
- */
-internal data class GroundSnapResult(
-    val hitVertical: Boolean,
-    val hitEdgeIndexV: Int,
-    val hitCollisionIndexV: Int,
-    val hitCxV: Int,
-    val hitCyV: Int,
-    val minTY: Double
-)
-
-/**
- * This class handles collision detection for the game. It probes horizontally and vertically for collision
- * against static level geometry, including slopes.
  *
  * @property worldMapData The world map data containing level tile geometry and collision layout.
  */
 class CollisionHandler(
     private val worldMapData: WorldMapData
 ) {
+    /**
+     * Helper 2D Point structure for quad polygon geometry.
+     */
+    internal data class Point2D(val x: Double, val y: Double)
+
+    /**
+     * 4-vertex polygon structure representing a level tile's collision shape.
+     */
+    internal data class QuadPolygon(val p0: Point2D, val p1: Point2D, val p2: Point2D, val p3: Point2D)
+
+    /**
+     * Result data class for ground proximity snap checks.
+     */
+    internal data class GroundSnapResult(
+        val hitVertical: Boolean,
+        val hitEdgeIndexV: Int,
+        val hitCollisionIndexV: Int,
+        val hitCxV: Int,
+        val hitCyV: Int,
+        val minTY: Double
+    )
+
     internal val gridSize: Double = worldMapData.tileSize.toDouble()
 
     /**

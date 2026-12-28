@@ -15,7 +15,7 @@ import korlibs.korge.fleks.components.Motion.Companion.MotionComponent
 import korlibs.korge.fleks.components.Position
 import korlibs.korge.fleks.components.Position.Companion.PositionComponent
 import korlibs.korge.fleks.logic.collision.CollisionHandler
-import korlibs.korge.fleks.logic.collision.CollisionResolver
+import korlibs.korge.fleks.logic.collision.EntityCollisionHandler
 import korlibs.math.isAlmostEquals
 import korlibs.math.toIntCeil
 import korlibs.math.toIntFloor
@@ -37,7 +37,7 @@ open class CollisionMoveSystem : IteratingSystem(
 ) {
     private val worldMapData = world.inject<AssetStore>("AssetStore").worldMapData
     protected val collisionHandler = CollisionHandler(worldMapData)
-    protected val collisionResolver = CollisionResolver(worldMapData)
+    protected val entityCollisionHandler = EntityCollisionHandler(world)
 
     protected fun Double.isNotAlmostZero(): Boolean = this.absoluteValue > 0.01
 
@@ -98,7 +98,7 @@ open class CollisionMoveSystem : IteratingSystem(
         }
 
         processCollisionSteps(steps, overallMovementX, overallMovementY) { movementX, movementY ->
-            checkCollision(movementX, movementY, positionComponent, motionComponent, collisionComponent, debugShapesComponent)
+            checkCollision(entity, movementX, movementY, positionComponent, motionComponent, collisionComponent, debugShapesComponent)
         }
 
         // Smoothly adjust damping factor when running up or down a slope
@@ -138,6 +138,7 @@ open class CollisionMoveSystem : IteratingSystem(
      * @return `true` if a collision was detected and resolved; `false` otherwise.
      */
     protected fun checkCollision(
+        entity: Entity,
         xMovement: Double,
         yMovement: Double,
         positionComponent: Position,
@@ -145,7 +146,7 @@ open class CollisionMoveSystem : IteratingSystem(
         collisionComponent: Collision,
         debugShapesComponent: DebugCollisionShapes?
     ): Boolean {
-        return collisionHandler.probeAndResolveCollision(
+        val collisionWithLevelMap = collisionHandler.probeAndResolveCollision(
             xMovement,
             yMovement,
             positionComponent,
@@ -154,6 +155,17 @@ open class CollisionMoveSystem : IteratingSystem(
             wasGroundedLastFrame,
             debugShapesComponent
         )
+
+        val collisionWithEntities = entityCollisionHandler.probeAndResolveCollision(
+            entity,
+            xMovement,
+            yMovement,
+            positionComponent,
+            motionComponent,
+            collisionComponent
+        )
+
+        return collisionWithLevelMap || collisionWithEntities
     }
 
     /**

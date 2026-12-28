@@ -2,7 +2,6 @@ package korlibs.korge.fleks.assets.data
 
 import korlibs.datastructure.IntArray2
 import korlibs.image.bitmap.BmpSlice
-import korlibs.korge.fleks.logic.collision.NO_COLLISION_SLOPE
 import korlibs.math.toIntFloor
 
 
@@ -13,6 +12,10 @@ import korlibs.math.toIntFloor
  * Then later we will spawn the entities depending on the level which the player is currently in
  */
 class WorldMapData {
+    companion object {
+        const val NO_COLLISION_SLOPE = 0.0
+    }
+
     // Size of whole world in pixel - init with size of one chunk, but will be set to actual world size in init function
     var worldWidth: Double = 1024.0
         private set
@@ -132,10 +135,6 @@ class WorldMapData {
         collisionTileSet = CollisionTileSet(collisionTiles, collisionShapesBitmapSlice, tileSize, tileSize)
         // Reset tracing variables
         listOfEmptyTilesetErrorsLogged.clear()
-    }
-
-    internal enum class ViewPortPosition {
-        TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT
     }
 
     fun getChunkIndex(cx: Int, cy: Int): Int =
