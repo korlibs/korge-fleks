@@ -44,10 +44,10 @@ internal class TweenPropertyComponentTest {
     private val views = Views(GameWindow())
 
     private val expectedWorld = configureWorld {
-//        addKorgeFleksInjectables(assetStore, gameState, playerInputState, views)
+        injectables { add("GameState", gameState) }
     }
     private val recreatedWorld = configureWorld {
-//        addKorgeFleksInjectables(assetStore, gameState, playerInputState, views)
+        injectables { add("GameState", gameState) }
     }
 
     @Test

@@ -24,8 +24,8 @@ class Motion private constructor(
     var velocityY: Double = 0.0,
 
     // Surface reaction surface-to-surface contact (e.g. walking on ground)
-    var surfaceReactionX: Int = GROUND_WALKING,
-    var surfaceReactionY: Int = GROUND_WALKING,
+    var surfaceReactionX: Int = WALKING,
+    var surfaceReactionY: Int = WALKING,
 
     // Damping handles energy dissipation over time or through space (e.g. when going through water basin)
     var damping: Double = 1.0  // [0..1]  1 - no damping, 0 - full damping
@@ -49,8 +49,8 @@ class Motion private constructor(
         accelerationY = 0.0
         velocityX = 0.0
         velocityY = 0.0
-        surfaceReactionX = GROUND_WALKING
-        surfaceReactionY = GROUND_WALKING
+        surfaceReactionX = WALKING
+        surfaceReactionY = WALKING
         damping = 1.0
     }
 
@@ -69,10 +69,10 @@ class Motion private constructor(
 
         private val pool = Pool(AppConfig.POOL_PREALLOCATE, "Motion") { Motion() }
 
-        const val GROUND_WALKING = 0
-        const val EXPLOSION_SLIDING = 1
-        const val BOUNCE = 2
-        const val DESTROY = 3
+        const val WALKING = 0
+        const val STOP = 1
+        const val EXPLOSION_SLIDING = 2
+        const val BOUNCE = 3
     }
 
     // Clone a new instance of the component from the pool

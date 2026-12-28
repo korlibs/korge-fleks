@@ -11,6 +11,7 @@ import korlibs.korge.fleks.components.Position.Companion.PositionComponent
 import korlibs.korge.fleks.components.Position.Companion.staticPositionComponent
 import korlibs.korge.fleks.components.Sprite.Companion.SpriteComponent
 import korlibs.korge.fleks.components.TextField.Companion.TextFieldComponent
+import korlibs.korge.fleks.components.data.Line
 import korlibs.korge.fleks.components.data.Point
 import korlibs.korge.fleks.systems.SystemRuntimeConfigs
 import korlibs.korge.fleks.tags.*
@@ -125,34 +126,20 @@ class DebugRenderSystem(
                         // Draw collision bounds
                         batch.drawVector(Colors.LIGHTBLUE) {
                             rect(
-                                x = position.x + collisionComponent.rect.x.toDouble(),
-                                y = position.y + collisionComponent.rect.y.toDouble(),
+                                x = position.x + position.offsetX + collisionComponent.rect.x.toDouble(),
+                                y = position.y + position.offsetY + collisionComponent.rect.y.toDouble(),
                                 width = collisionComponent.rect.width,
                                 height = collisionComponent.rect.height
                             )
                         }
                     }
 
-//                    if (entity has DebugInfoTag.COLLISION_CELL_AND_RATIO_POINTS && entity has DebugCollisionShapesComponent) {
-//                        val debugCollisionShapesComponent = entity[DebugCollisionShapesComponent]
-//
-//                        // vertical active collision edges of collision cell
-//                        positionOnScreen.x = debugCollisionShapesComponent.vx
-//                        positionOnScreen.y = debugCollisionShapesComponent.vyt  // top of cell edge
-//                        positionOnScreen.convertToScreenCoordinates(cameraPosition)
-//                        drawPoint(batch, positionOnScreen.x, positionOnScreen.y, Colors.RED)
-//                        positionOnScreen.x = debugCollisionShapesComponent.vx
-//                        positionOnScreen.y = debugCollisionShapesComponent.vyb  // bottom of cell edge
-//                        positionOnScreen.convertToScreenCoordinates(cameraPosition)
-//                        drawPoint(batch, positionOnScreen.x, positionOnScreen.y, Colors.RED)
-//
-//                    }
-
                     if (entity has DebugInfoTag.COLLISION_CELL_AND_RATIO_POINTS && entity has DebugCollisionShapesComponent) {
                         val debugCollisionShapesComponent = entity[DebugCollisionShapesComponent]
                         debugCollisionShapesComponent.gridCells.forEach { cell -> drawGridCell(batch, cell, Colors.GREEN, cameraPosition) }
                         debugCollisionShapesComponent.ratioPositionsX.forEach { point -> drawRatioPoint(batch, point, Colors.RED, cameraPosition) }
                         debugCollisionShapesComponent.ratioPositionsY.forEach { point -> drawRatioPoint(batch, point, Colors.ORANGE, cameraPosition) }
+                        debugCollisionShapesComponent.ratioLines.forEach { line -> drawRatioLine(batch, line, Colors.RED, cameraPosition) }
                     }
 
                     // Draw pivot point (zero-point for game object)
@@ -213,5 +200,14 @@ class DebugRenderSystem(
         positionOnScreen.y = point.y
         positionOnScreen.convertToScreenCoordinates(cameraPosition)
         drawPoint(batch, positionOnScreen.x, positionOnScreen.y, color)
+    }
+
+    private fun drawRatioLine(batch: LineRenderBatcher, line: Line, color: RGBA, cameraPosition: Position) {
+        val lineOnScreen = line.clone()
+        lineOnScreen.convertToScreenCoordinates(cameraPosition)
+        batch.drawVector(color) {
+            line(korlibs.math.geom.Point(lineOnScreen.x1, lineOnScreen.y1), korlibs.math.geom.Point(lineOnScreen.x2, lineOnScreen.y2))
+        }
+        lineOnScreen.free()
     }
 }

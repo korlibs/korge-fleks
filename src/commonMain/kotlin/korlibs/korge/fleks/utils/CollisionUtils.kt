@@ -1,6 +1,7 @@
 package korlibs.korge.fleks.utils
 
 import korlibs.korge.fleks.components.DebugCollisionShapes
+import korlibs.korge.fleks.components.data.Line.Companion.line
 import korlibs.korge.fleks.components.data.Point.Companion.point
 
 /**
@@ -30,6 +31,17 @@ object CollisionUtils {
             point {
                 this.x = x
                 this.y = y
+            }
+        )
+    }
+
+    fun debugSaveRatioLine(debugShapesComponent: DebugCollisionShapes, x1: Double, y1: Double, x2: Double, y2: Double) {
+        debugShapesComponent.ratioLines.add(
+            line {
+                this.x1 = x1
+                this.y1 = y1
+                this.x2 = x2
+                this.y2 = y2
             }
         )
     }

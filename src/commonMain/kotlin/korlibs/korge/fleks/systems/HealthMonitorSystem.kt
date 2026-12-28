@@ -25,9 +25,9 @@ class HealthMonitorSystem(
             val snapshot = world.snapshotOf(entity)
             if (snapshot.tags.isEmpty() && (snapshot.components.isEmpty() || snapshot.components.size == 1 && entity has InfoComponent )) {
                 if (entity has InfoComponent)
-                    println("ERROR: Sanity check - found empty entity '${entity.id}' (v${entity.version}) with name '${entity[InfoComponent].name}'.")
+                    println("ERROR: Sanity check - found empty entity '${entity.id}' with name '${entity[InfoComponent].name}'.")
                 else
-                    println("ERROR: Sanity check - found empty entity '${entity.id}' (v${entity.version}) with no tags and no components.")
+                    println("ERROR: Sanity check - found empty entity '${entity.id}' with no tags and no components.")
                 // Remove empty entity
                 world -= entity
             }

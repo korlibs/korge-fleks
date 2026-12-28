@@ -1,8 +1,8 @@
 package korlibs.korge.fleks.components
 
 import com.github.quillraven.fleks.*
+import korlibs.korge.fleks.assets.data.WorldMapData.Companion.NO_COLLISION_SLOPE
 import korlibs.korge.fleks.assets.data.gameObject.CollisionRect
-import korlibs.korge.fleks.logic.collision.NO_COLLISION_SLOPE
 import korlibs.korge.fleks.utils.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,25 +29,19 @@ class Collision private constructor(
     var left: Boolean = false,
     var isCollidingAbove: Boolean = false,
     var isGrounded: Boolean = false,
+    var isInFrontOfWall: Boolean = false,
 
     var slopeValue: Double = NO_COLLISION_SLOPE,
+    var isInSlopeTile: Boolean = false,
+    var slopeSpeedFactor: Double = 1.0,
     var jumpEnergy: Double = 0.0,  // Used to store the maximum jump velocity of the player which is then decreased over time
 
     // Collision rectangle which contains size and anchor point to the pivot point of the entity
     // This is threat as a static immutable object
-    @Serializable(with = CollisionRectAsString::class) var rect: CollisionRect = CollisionRect.EMPTY
+    @Serializable(with = CollisionRectAsString::class) var rect: CollisionRect = CollisionRect.EMPTY,
 
-//    var becameGroundedThisFrame: Boolean = false,
-//    var wasGroundedLastFrame: Boolean = false,
-//    var wasInFrontOfWall: Boolean = false,  // used to check if the player was in front of a wall last frame
-//    var canJump: Boolean = true,
-//    var slopeAngle: Float = 0f,
-//    var isFalling: Boolean = false,
-//    var collisionWithStaticObject: Boolean = false,  // used currently e.g. by shoot objects
-//    var justHit: Boolean = false,
-//    var isHit: Boolean = false,
-//    var squatDown: Boolean = false,  // true if the player is squatting down
-//    val hitPosition: Point = staticPoint {}
+    var isSolid: Boolean = false,
+    var isHit: Boolean = false
 ) : PoolableComponent<Collision>() {
     // Init an existing component data instance with data from another component
     // This is used for component instances when they are part (val property) of another component
@@ -59,12 +53,18 @@ class Collision private constructor(
         left = from.left
         isCollidingAbove = from.isCollidingAbove
         isGrounded = from.isGrounded
+        isInFrontOfWall = from.isInFrontOfWall
 
         slopeValue = from.slopeValue
+        isInSlopeTile = from.isInSlopeTile
+        slopeSpeedFactor = from.slopeSpeedFactor
         jumpEnergy = from.jumpEnergy
 
         // Collision rectangle data
         rect = from.rect
+
+        isSolid = from.isSolid
+        isHit = from.isHit
     }
 
     // Cleanup the component data instance manually
@@ -78,12 +78,18 @@ class Collision private constructor(
         left = false
         isCollidingAbove = false
         isGrounded = false
+        isInFrontOfWall = false
 
         slopeValue = NO_COLLISION_SLOPE
+        isInSlopeTile = false
+        slopeSpeedFactor = 1.0
         jumpEnergy = 0.0
 
         // Collision rectangle data
         rect = CollisionRect.EMPTY
+
+        isSolid = false
+        isHit = false
     }
 
     override fun type() = CollisionComponent
@@ -126,10 +132,6 @@ class Collision private constructor(
     override fun free() {
         cleanup()
         pool.free(this)
-    }
-
-    fun isInFrontOfWall(): Boolean {
-        return right || left
     }
 
     fun hasCollision(): Boolean {

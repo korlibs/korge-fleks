@@ -15,12 +15,25 @@ import korlibs.time.seconds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+import korlibs.korge.fleks.state.PlayerInputState
+
 internal class SnapshotSerializerSystemTest {
-//    private val playerInputState = ConcretePlayerInputState()
     private val views = Views(GameWindow())
+    private val inputState = object : PlayerInputState {
+        override var jump: Boolean = false
+        override var justJump: Boolean = false
+        override var moveLeft: Boolean = false
+        override var moveRight: Boolean = false
+        override var justMoveLeft: Boolean = false
+        override var justMoveRight: Boolean = false
+        override var squat: Boolean = false
+        override var shoot: Boolean = false
+        override var shootDirection: Int = PlayerInputState.NEUTRAL_DIRECTION
+        override var layDown: Boolean = false
+    }
 
     private val gameWorld = configureWorld {
-//        addKorgeFleksInjectables(assetStore, gameState, playerInputState, views)
+        addKorgeFleksInjectables(assetStore, gameState, inputState, views)
         addKorgeFleksSystems()
     }
 
