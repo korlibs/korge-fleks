@@ -40,7 +40,10 @@ class Collision private constructor(
     // This is threat as a static immutable object
     @Serializable(with = CollisionRectAsString::class) var rect: CollisionRect = CollisionRect.EMPTY,
 
+    // Indicates if the object is solid and can be walked on or
+    // if a shoot gets destroyed by hitting the object (true) or if it flies through it (false)
     var isSolid: Boolean = false,
+    // Indicates if the object was hit by another object or is hitting another object
     var isHit: Boolean = false
 ) : PoolableComponent<Collision>() {
     // Init an existing component data instance with data from another component
