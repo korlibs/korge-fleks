@@ -16,6 +16,7 @@ import korlibs.korge.fleks.components.Position
 import korlibs.korge.fleks.components.Position.Companion.PositionComponent
 import korlibs.korge.fleks.logic.collision.CollisionHandler
 import korlibs.korge.fleks.logic.collision.EntityCollisionHandler
+import korlibs.korge.fleks.tags.EntityClassTag
 import korlibs.math.isAlmostEquals
 import korlibs.math.toIntCeil
 import korlibs.math.toIntFloor
@@ -30,8 +31,10 @@ import kotlin.math.min
  *
  * @see [https://github.com/korlibs/korge-fleks/wiki/Collision-System]
  */
-open class CollisionMoveSystem : IteratingSystem(
-    family = World.family { all(PositionComponent, MotionComponent, CollisionComponent)
+open class CollisionMoveSystem(
+    private val entityClassTag: EntityClassTag
+) : IteratingSystem(
+    family = World.family { all(entityClassTag, PositionComponent, MotionComponent, CollisionComponent)
         .any(PositionComponent, DebugCollisionShapesComponent) },
     interval = Fixed(1 / 60f)
 ) {
@@ -155,6 +158,10 @@ open class CollisionMoveSystem : IteratingSystem(
             wasGroundedLastFrame,
             debugShapesComponent
         )
+        if (collisionWithLevelMap) {
+            positionComponent.x = collisionHandler.newX
+            positionComponent.y = collisionHandler.newY
+        }
 
         val collisionWithEntities = entityCollisionHandler.probeAndResolveCollision(
             entity,
@@ -271,3 +278,9 @@ open class CollisionMoveSystem : IteratingSystem(
         return
     }
 }
+
+class CollisionEnvironmentMoveSystem : CollisionMoveSystem(EntityClassTag.ENVIRONMENT_CLASS)
+class CollisionPlayerMoveSystem : CollisionMoveSystem(EntityClassTag.PLAYER_CLASS)
+class CollisionEnemyMoveSystem : CollisionMoveSystem(EntityClassTag.ENEMY_CLASS)
+class CollisionPlayerShootMoveSystem : CollisionMoveSystem(EntityClassTag.PLAYER_SHOOT_CLASS)
+class CollisionEnemyShootMoveSystem : CollisionMoveSystem(EntityClassTag.ENEMY_SHOOT_CLASS)

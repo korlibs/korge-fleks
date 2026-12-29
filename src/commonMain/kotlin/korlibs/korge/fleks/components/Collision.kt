@@ -33,6 +33,7 @@ class Collision private constructor(
 
     var slopeValue: Double = NO_COLLISION_SLOPE,
     var isInSlopeTile: Boolean = false,
+    var isSlopeRunningUp: Boolean = false,
     var slopeSpeedFactor: Double = 1.0,
     var jumpEnergy: Double = 0.0,  // Used to store the maximum jump velocity of the player which is then decreased over time
 
@@ -60,6 +61,7 @@ class Collision private constructor(
 
         slopeValue = from.slopeValue
         isInSlopeTile = from.isInSlopeTile
+        isSlopeRunningUp = from.isSlopeRunningUp
         slopeSpeedFactor = from.slopeSpeedFactor
         jumpEnergy = from.jumpEnergy
 
@@ -85,6 +87,7 @@ class Collision private constructor(
 
         slopeValue = NO_COLLISION_SLOPE
         isInSlopeTile = false
+        isSlopeRunningUp = false
         slopeSpeedFactor = 1.0
         jumpEnergy = 0.0
 

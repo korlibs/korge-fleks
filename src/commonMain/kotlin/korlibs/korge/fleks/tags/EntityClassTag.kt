@@ -18,7 +18,7 @@ import kotlinx.serialization.Serializable
  * @property ENEMY_SHOOT_CLASS entities collide with ENVIRONMENT_CLASS and PLAYER_CLASS
  */
 @Serializable @SerialName("DebugInfo")
-enum class ObjectClassTag : EntityTags by entityTagOf() {
+enum class EntityClassTag : EntityTags by entityTagOf() {
     ENVIRONMENT_CLASS,    // Objects which are part of the game world (e.g. dynamic platforms)
     PLAYER_CLASS,         // Player entity
     PLAYER_SHOOT_CLASS,   // Shoots fired by the player

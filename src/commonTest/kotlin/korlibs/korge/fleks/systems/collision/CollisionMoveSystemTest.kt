@@ -1,5 +1,6 @@
 package korlibs.korge.fleks.systems.collision
 
+import com.github.quillraven.fleks.Entity
 import com.github.quillraven.fleks.configureWorld
 import korlibs.image.bitmap.Bitmap32
 import korlibs.image.bitmap.slice
@@ -9,6 +10,7 @@ import korlibs.korge.fleks.components.DebugCollisionShapes
 import korlibs.korge.fleks.components.Motion.Companion.staticMotionComponent
 import korlibs.korge.fleks.components.Position
 import korlibs.korge.fleks.components.Position.Companion.staticPositionComponent
+import korlibs.korge.fleks.tags.EntityClassTag
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,7 +19,7 @@ import kotlin.test.assertTrue
 class CollisionMoveSystemTest {
 
     // Subclass CollisionMoveSystem to expose protected methods for unit testing
-    private class TestCollisionMoveSystem : CollisionMoveSystem() {
+    private class TestCollisionMoveSystem : CollisionMoveSystem(EntityClassTag.ENVIRONMENT_CLASS) {
         fun testIsNotAlmostZero(value: Double): Boolean = value.isNotAlmostZero()
 
         fun testGetCollisionSteps(horizontalMovement: Double, verticalMovement: Double, gridSize: Double): Int =
@@ -48,6 +50,7 @@ class CollisionMoveSystemTest {
             collisionComponent: korlibs.korge.fleks.components.Collision,
             debugShapesComponent: DebugCollisionShapes? = null,
         ): Boolean = checkCollision(
+            Entity.NONE,
             xMovement, yMovement, positionComponent, motionComponent, collisionComponent, debugShapesComponent
         )
     }
